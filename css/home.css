@@ -225,7 +225,16 @@
 
 .cta-row.threshold-cta {
   justify-content: flex-start;
-  gap: 26px;
+  gap: 8px 26px;
+}
+
+.threshold-start-note {
+  flex: 0 0 100%;
+  margin: 0;
+  color: rgba(235, 232, 255, 0.82);
+  font-family: var(--font-body);
+  font-size: 0.85rem;
+  line-height: 1.4;
 }
 
 /* Quiet, editorial conversion links — not conventional SaaS buttons.
@@ -433,6 +442,9 @@
     top: calc(var(--cta-top) + 24px);
     margin: 0;
     justify-content: center;
+  }
+  .threshold-start-note {
+    text-align: center;
   }
   .threshold-store-link {
     pointer-events: auto;
