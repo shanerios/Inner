@@ -5,6 +5,7 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { BlurView } from 'expo-blur';
 import * as Haptics from 'expo-haptics';
 import * as StoreReview from 'expo-store-review';
+import { track } from '../core/analytics';
 
 type Props = {
   visible: boolean;
@@ -13,12 +14,14 @@ type Props = {
 
 export default function ReviewPromptModal({ visible, onDismiss }: Props) {
   const handleReview = async () => {
+    track('review_prompt_accepted');
     try { await Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light); } catch {}
     try { await StoreReview.requestReview(); } catch {}
     onDismiss();
   };
 
   const handleDismiss = async () => {
+    track('review_prompt_dismissed');
     try { await Haptics.selectionAsync(); } catch {}
     onDismiss();
   };

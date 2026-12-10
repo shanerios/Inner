@@ -15,22 +15,27 @@ Add user-visible improvements here as they land.
 - The Home tour teaches the easier drag and points out the Guardians sigil.
 - Guardian Hall shows what is available honestly: Guardian I's Cultivation is marked **Free**; its other paths and Guardians II–V are marked **In production**. Pressing unfinished work says "Still in production" and never shows a paywall. Screen readers say "in production", not "locked".
 - A "?" button in the top-right corner of the Guardian Hall opens a short note, styled like The Garden's, that explains that Guardians are cultivated felt signatures whose form is personal and need not be an entity, and states current availability. The same clarification is in the "Your First Guardian" lesson.
+- The rating request ("Has this resonated?") now also counts finished Lucid Journeys, The Induction and Overnight Journeys. One finished journey is never enough on its own, and nobody is asked on their first day with Inner. The existing limits stay: at most three requests per install, at least seven days apart.
 
 ### Privacy and analytics notes
 
 - New events, no personal data: `guardian_entry_selected` (`during_tour`), `guardian_orb_revealed` (`method`: pan or fling, `during_tour`), `guardian_hall_opened` (`source`: home_entry or orb). Each fires once per action.
+- New events `review_prompt_shown`, `review_prompt_accepted` and `review_prompt_dismissed`, with no properties.
 
 ### Verification
 
-- Automated: tests for the orb gesture decision (slow and fast upward, too short, downward, too sideways, starting off the orb, once per gesture) and for Guardian availability; full jest suite passes (964 passed, 1 skipped); real type check clean. No linter is configured in this repository.
+- Automated: tests for the orb gesture decision (slow and fast upward, too short, downward, too sideways, starting off the orb, once per gesture) and for Guardian availability; see the combined run at the end of this section. No linter is configured in this repository.
 - iOS Simulator (iPhone 17 Pro Max, Release build): the sigil sits in the engraved circle and opens the Guardian Hall; the "?" sheet opens and closes; Guardian I shows Cultivation as Free and Calibration and Field as In production; pressing Calibration showed no paywall and did not navigate; sideways swipe to the Chambers still works.
 - Not verifiable in the Simulator: the orb drag. Injected vertical swipes reach neither the new pan nor the old fling on `main`, so this needs a real phone.
-- Pixel 8 Pro (Inner Lab release build): slow and quick upward drags on the orb reveal the Guardian orb; an upward flick away from the orb opens the Learn Hub; sideways swipes reach the Garden and Chambers; the Guardians sigil opens the hall. (The first build missed slow drags on Android because the start point was checked against layout coordinates; the drag is now attached to the orb's own touch area.)
-- Still to check on iPhone and Android: the downward drag back from the Guardian orb; an upward flick away from the orb opens the Learn Hub; orb tap, double-tap and long-press unchanged; sideways swipes and the Android edge-back gesture; the tour's drag and sigil steps; the "Still in production" message; VoiceOver and TalkBack labels; the three events arriving in PostHog from a device build.
+- Pixel 8 Pro (Inner Lab release build): slow and quick upward drags on the orb reveal the Guardian orb; an upward flick away from the orb opens the Learn Hub; sideways swipes reach the Garden and Chambers; the Guardians sigil opens the hall; a slow or quick downward drag on the Guardian orb returns to the regular orb. (The first build missed slow drags on Android because the start point was checked against layout coordinates; the drag is now attached to the orb's own touch area.)
+- Still to check on iPhone: both orb drags, the Learn Hub flick and sideways swipes. Still to check on both platforms: orb tap, double-tap and long-press unchanged; the Android edge-back gesture; the tour's drag and sigil steps; the "Still in production" message; VoiceOver and TalkBack labels; the three events arriving in PostHog from a device build.
+- Rating request, automated: new tests for the first-day wait, the cooldown and limit, and that only a completed journey earns points.
+- Rating request, not yet observed on a device: the request appearing after two finished journeys on a later day, and the events in PostHog.
+- Combined run with both changes on `main`: real type check clean; full jest suite passes (970 passed, 1 skipped).
 
 ### Website companion (getinner.app, ships separately)
 
-- `guardians.html`: a "What are the Guardians?" section after About the Book, a visible "Are Guardians dream entities?" FAQ before the closing call to action, FAQPage structured data in the same form as `lucid-dreaming.html`, and the availability note now says Guardian 1 Cultivation is free in Inner, everything else is in production, and a subscription does not unlock it yet. Not deployed.
+- `guardians.html`: a "What are the Guardians?" section after About the Book, a visible "Are Guardians dream entities?" FAQ before the closing call to action, FAQPage structured data in the same form as `lucid-dreaming.html`, and the availability note now says Guardian 1 Cultivation is free in Inner, everything else is in production, and a subscription does not unlock it yet. Deployed to www.getinner.app on December 10, 2026 (`04199a7`).
 
 ### Future book revision (not part of this release)
 

@@ -1,5 +1,6 @@
 import { normalizeLucidSignalReflection, type LucidSignalReflection } from './lucidSignalLearning';
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import { addReviewScore, REVIEW_POINTS_JOURNEY_COMPLETED } from '../hooks/useReviewScore';
 import { trackOvernightFinished, trackOvernightInterrupted, trackOvernightResumed, trackOvernightStarted } from './journeyAnalytics';
 import type {
   CompiledAudioJourneyTimeline,
@@ -418,6 +419,12 @@ function completedMemorySession(
   };
 }
 
+/** A finished journey (a Lucid Journey, The Induction or an Overnight Journey) counts toward the rating prompt. */
+function awardReviewScoreForCompletion(session: JourneyMemorySession | undefined): void {
+  if (session?.outcome !== 'completed') return;
+  void addReviewScore(REVIEW_POINTS_JOURNEY_COMPLETED);
+}
+
 export function finishJourneyMemorySession(
   sessionId: string,
   outcome: JourneyMemoryOutcome,
@@ -438,6 +445,7 @@ export function finishJourneyMemorySession(
     });
     await storage.setItem(JOURNEY_MEMORY_KEY, JSON.stringify({ ...state, sessions }));
     trackOvernightFinished(finished);
+    awardReviewScoreForCompletion(finished);
   });
 }
 
@@ -813,6 +821,7 @@ export async function reconcileInterruptedJourneyMemorySession(
       ...state, sessions: state.sessions.map(item => item.id === session.id ? completed : item),
     }));
     trackOvernightFinished(completed);
+    awardReviewScoreForCompletion(completed);
     return outcome;
   });
 }

@@ -1042,7 +1042,10 @@ const loop = Animated.loop(
     const t = setTimeout(async () => {
       reviewPromptCheckedRef.current = true;
       const should = await checkAndPrompt();
-      if (should && !cancelled) setShowReviewPrompt(true);
+      if (should && !cancelled) {
+        track('review_prompt_shown');
+        setShowReviewPrompt(true);
+      }
     }, 3000);
     return () => {
       cancelled = true;
