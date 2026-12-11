@@ -65,4 +65,21 @@ describe('guardian orb pan', () => {
     tracker.begin(200, 400, orb);
     expect(tracker.update(0, -40, -100)).toBe(true);
   });
+
+  it('reveals once for a gesture attached to the orb itself', () => {
+    const tracker = createGuardianPanTracker(t);
+    tracker.beginOnOrb();
+    expect(tracker.update(2, -20, -60)).toBe(false);
+    expect(tracker.update(4, -35, -60)).toBe(true);
+    expect(tracker.end(4, -50, -60)).toBe(false);
+  });
+
+  it('applies the same rules to a mirrored downward drag on the Guardian orb', () => {
+    const tracker = createGuardianPanTracker(t);
+    const down = (dx: number, dy: number, vy: number) => tracker.update(dx, -dy, -vy);
+    tracker.beginOnOrb();
+    expect(down(0, 20, 60)).toBe(false);
+    expect(down(3, 36, 60)).toBe(true);
+    expect(down(3, 60, 60)).toBe(false);
+  });
 });

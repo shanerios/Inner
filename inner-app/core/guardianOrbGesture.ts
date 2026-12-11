@@ -66,6 +66,11 @@ export function createGuardianPanTracker(t: GuardianPanThresholds) {
       fired = false;
       return onOrb;
     },
+    /** For a gesture attached to the orb's own touch area, where the start is on the orb by construction. */
+    beginOnOrb() {
+      onOrb = true;
+      fired = false;
+    },
     update: check,
     end: check,
     reset() {

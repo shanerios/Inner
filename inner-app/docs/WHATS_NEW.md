@@ -11,7 +11,7 @@ Add user-visible improvements here as they land.
 ### Detailed product log
 
 - Home has a Guardians sigil set into the engraved circle on the archway above the portal, the same size as the Journal and Aeris sigils and softened to blend with the stone. Tapping it opens the Guardian Hall directly; the orb gesture is no longer the only way in. Screen readers announce it as "Guardians".
-- Revealing the Guardian orb is easier: a short upward drag that starts on the orb works at any speed, instead of only a quick flick. Quick flicks still work, and an upward flick elsewhere still opens the Learn Hub.
+- Revealing the Guardian orb is easier: a short upward drag that starts on the orb works at any speed, instead of only a quick flick. Quick flicks still work, and an upward flick elsewhere still opens the Learn Hub. The same drag downward on the Guardian orb returns to the regular orb.
 - The Home tour teaches the easier drag and points out the Guardians sigil.
 - Guardian Hall shows what is available honestly: Guardian I's Cultivation is marked **Free**; its other paths and Guardians II–V are marked **In production**. Pressing unfinished work says "Still in production" and never shows a paywall. Screen readers say "in production", not "locked".
 - A "?" button in the top-right corner of the Guardian Hall opens a short note, styled like The Garden's, that explains that Guardians are cultivated felt signatures whose form is personal and need not be an entity, and states current availability. The same clarification is in the "Your First Guardian" lesson.
@@ -25,7 +25,8 @@ Add user-visible improvements here as they land.
 - Automated: tests for the orb gesture decision (slow and fast upward, too short, downward, too sideways, starting off the orb, once per gesture) and for Guardian availability; full jest suite passes (964 passed, 1 skipped); real type check clean. No linter is configured in this repository.
 - iOS Simulator (iPhone 17 Pro Max, Release build): the sigil sits in the engraved circle and opens the Guardian Hall; the "?" sheet opens and closes; Guardian I shows Cultivation as Free and Calibration and Field as In production; pressing Calibration showed no paywall and did not navigate; sideways swipe to the Chambers still works.
 - Not verifiable in the Simulator: the orb drag. Injected vertical swipes reach neither the new pan nor the old fling on `main`, so this needs a real phone.
-- Still to check on iPhone and Android: slow and quick drags on the orb reveal it once; an upward flick away from the orb opens the Learn Hub; orb tap, double-tap and long-press unchanged; sideways swipes and the Android edge-back gesture; the tour's drag and sigil steps; the "Still in production" message; VoiceOver and TalkBack labels; the three events arriving in PostHog from a device build.
+- Pixel 8 Pro (Inner Lab release build): slow and quick upward drags on the orb reveal the Guardian orb; an upward flick away from the orb opens the Learn Hub; sideways swipes reach the Garden and Chambers; the Guardians sigil opens the hall. (The first build missed slow drags on Android because the start point was checked against layout coordinates; the drag is now attached to the orb's own touch area.)
+- Still to check on iPhone and Android: the downward drag back from the Guardian orb; an upward flick away from the orb opens the Learn Hub; orb tap, double-tap and long-press unchanged; sideways swipes and the Android edge-back gesture; the tour's drag and sigil steps; the "Still in production" message; VoiceOver and TalkBack labels; the three events arriving in PostHog from a device build.
 
 ### Website companion (getinner.app, ships separately)
 

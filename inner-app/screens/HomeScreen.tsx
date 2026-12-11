@@ -4,7 +4,7 @@ import { useVideoPlayer, VideoView } from '../core/memorySafeVideo';
 import { StatusBar } from 'expo-status-bar';
 import React, { useEffect, useMemo, useRef } from 'react';
 import { Alert, Animated, AppState, Easing, Image, Modal, Platform, Pressable, ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
-import { Directions, Gesture, GestureDetector, State } from 'react-native-gesture-handler';
+import { Directions, Gesture, GestureDetector } from 'react-native-gesture-handler';
 import { safePresentPaywall } from '../src/core/subscriptions/safePresentPaywall';
 import { hasInnerAccess } from '../src/core/subscriptions/revenueCat';
 import { isAerisLimitReached } from '../src/core/aeris/aerisUsage';
@@ -13,7 +13,7 @@ import HomeAuraContinuity from '../components/HomeAuraContinuity';
 import SettingsModal from '../components/SettingsModal';
 import { trackOnboardingCompletedIfStarted } from '../core/onboardingAnalytics';
 import { track } from '../core/analytics';
-import { createGuardianPanTracker, guardianPanIntent, type GuardianPanThresholds } from '../core/guardianOrbGesture';
+import { createGuardianPanTracker, type GuardianPanThresholds } from '../core/guardianOrbGesture';
 import * as ThresholdEngine from '../src/core/thresholds/ThresholdEngine';
 
 import { useFocusEffect, useIsFocused } from '@react-navigation/native';
@@ -1620,6 +1620,9 @@ const pan = useMemo(
   // Fallback short-gesture detection (fling) in case Pan is being intercepted by RN scroll responders
   // Stable refs used by flingUp/flingDown — updated each render after ORB dimensions
   // and flip callbacks are computed (avoids TDZ issues with declarations below).
+  // Guardian orb face (declared here so the orb gestures below can follow it).
+  const [isGuardianOrb, setIsGuardianOrb] = React.useState(false);
+  const isGuardianOrbRef = React.useRef(false);
   const orbBoundsRef = useRef({ cx: 0, cy: 0, hitDiameter: 0 });
   const flipGuardianFnRef = useRef<(() => void) | null>(null);
   const flipDefaultFnRef = useRef<(() => void) | null>(null);
@@ -1672,8 +1675,10 @@ const pan = useMemo(
     if (tourRunning) tourRef.current?.next();
   }, [tourRunning]);
 
-  // Orb-scoped upward pan: a short or slow drag that begins on the orb reveals the Guardian orb. It claims the touch
-  // only after a little upward movement, so taps, long-press, sideways swipes and the Learn Hub fling are unaffected.
+  // Orb-scoped upward pan: a short or slow drag on the orb reveals the Guardian orb. It is attached to the orb's own
+  // touch area (not the root), so it can only start on the orb with no coordinate maths, and the gesture library
+  // activates it after a little upward movement. Sideways or downward movement fails it first, leaving the Garden and
+  // Chambers swipes, taps and long-press untouched; upward flicks elsewhere still reach the Learn Hub fling.
   const guardianPanThresholds = useMemo<GuardianPanThresholds>(() => ({
     activateUp: verticalScale(8),
     revealUp: verticalScale(34),
@@ -1682,38 +1687,37 @@ const pan = useMemo(
     maxDrift: scale(36),
   }), [scale, verticalScale]);
   const guardianPanTracker = useMemo(() => createGuardianPanTracker(guardianPanThresholds), [guardianPanThresholds]);
-  const guardianPanStartRef = useRef({ x: 0, y: 0 });
 
-  const orbPan = useMemo(
-  () =>
-    Gesture.Pan()
+  // The same drag in reverse: on the Guardian orb, a slow or quick downward drag returns to the regular orb.
+  const hideGuardianFromGesture = useCallback(() => {
+    if (!isGuardianOrbRef.current || orbFlipAnimatingRef.current) return;
+    flipDefaultFnRef.current?.();
+  }, []);
+
+  // Direction follows the orb's face: upward reveals the Guardian orb, downward returns. Downward values are mirrored
+  // so the same distance, speed and drift rules apply both ways.
+  const orbPan = useMemo(() => {
+    const a = guardianPanThresholds.activateUp;
+    const toGuardian = !isGuardianOrb;
+    const dir = toGuardian ? 1 : -1;
+    const settle = toGuardian ? () => revealGuardianFromGesture('pan') : hideGuardianFromGesture;
+    return Gesture.Pan()
       .enabled(flingUpEnabled)
       .runOnJS(true)
-      .manualActivation(true)
-      .onTouchesDown((e, manager) => {
-        const touch = e.allTouches[0];
-        if (e.numberOfTouches !== 1 || !touch || isGuardianOrbRef.current) { manager.fail(); return; }
-        guardianPanStartRef.current = { x: touch.absoluteX, y: touch.absoluteY };
-        if (!guardianPanTracker.begin(touch.absoluteX, touch.absoluteY, orbBoundsRef.current)) manager.fail();
-      })
-      .onTouchesMove((e, manager) => {
-        if (e.state !== State.BEGAN) return;
-        const touch = e.allTouches[0];
-        if (!touch) return;
-        const start = guardianPanStartRef.current;
-        const intent = guardianPanIntent(touch.absoluteX - start.x, touch.absoluteY - start.y, guardianPanThresholds);
-        if (intent === 'activate') manager.activate();
-        else if (intent === 'fail') manager.fail();
-      })
+      .maxPointers(1)
+      .hitSlop(scale(12))
+      .activeOffsetY(toGuardian ? -a : a)
+      .failOffsetY(toGuardian ? a : -a)
+      .failOffsetX([-guardianPanThresholds.maxDrift, guardianPanThresholds.maxDrift])
+      .onBegin(() => { guardianPanTracker.beginOnOrb(); })
       .onUpdate((e) => {
-        if (guardianPanTracker.update(e.translationX, e.translationY, e.velocityY)) revealGuardianFromGesture('pan');
+        if (guardianPanTracker.update(e.translationX, e.translationY * dir, e.velocityY * dir)) settle();
       })
       .onEnd((e) => {
-        if (guardianPanTracker.end(e.translationX, e.translationY, e.velocityY)) revealGuardianFromGesture('pan');
+        if (guardianPanTracker.end(e.translationX, e.translationY * dir, e.velocityY * dir)) settle();
       })
-      .onFinalize(() => { guardianPanTracker.reset(); }),
-  [flingUpEnabled, guardianPanThresholds, guardianPanTracker, revealGuardianFromGesture]
-);
+      .onFinalize(() => { guardianPanTracker.reset(); });
+  }, [flingUpEnabled, guardianPanThresholds, guardianPanTracker, revealGuardianFromGesture, hideGuardianFromGesture, isGuardianOrb, scale]);
 
   // Fast upward flick: on the orb it is a fallback for the pan above; anywhere else it opens the Learn Hub.
   const flingUp = useMemo(
@@ -1759,8 +1763,8 @@ const pan = useMemo(
 
   // Combine pan + fling; whichever recognizes first will win
   const rootGesture = useMemo(
-  () => Gesture.Race(orbPan, pan, Gesture.Exclusive(flingLeft, flingRight, flingDown), flingUp),
-  [orbPan, pan, flingLeft, flingRight, flingDown, flingUp]
+  () => Gesture.Race(pan, Gesture.Exclusive(flingLeft, flingRight, flingDown), flingUp),
+  [pan, flingLeft, flingRight, flingDown, flingUp]
 );
   const navControlsGesture = useMemo(() => Gesture.Native(), []);
   // Some Android devices (gesture nav, certain emulators) report a smaller `window` height than the full
@@ -1808,8 +1812,6 @@ const pan = useMemo(
 const QUICKCALM_BREATH = require('../assets/audio/quickcalm_breath_v1_mastered.m4a');
 
   // --- Guardian Orb flip state ---
-  const [isGuardianOrb, setIsGuardianOrb] = React.useState(false);
-  const isGuardianOrbRef = React.useRef(false);
   const [activeOrbSrc, setActiveOrbSrc] = React.useState<any>(DEFAULT_ORB_SRC);
   const orbFlipScaleX = useRef(new Animated.Value(1)).current;
   const orbFlipAnimatingRef = useRef(false);
@@ -3331,6 +3333,7 @@ const openInnerFlame = useCallback(async () => {
         </AttachStep>
 
         {/* Tap target limited to orb center so list below remains touchable */}
+        <GestureDetector gesture={orbPan}>
         <AnimatedPressable
           pointerEvents="box-only"
           onPress={handleOrbPress}
@@ -3418,6 +3421,7 @@ const openInnerFlame = useCallback(async () => {
             </>
           ) : null}
         </AnimatedPressable>
+        </GestureDetector>
 
         {/* Sigil visibility gate — hides both sigils during Quick Calm without
             removing them from portalWrap's stacking context (keeps touches working) */}
