@@ -14,6 +14,8 @@ The five Guardians form a complete developmental arc:
 
 **The Retroactive Guardian** — The most advanced Guardian. Works across time itself rather than within a single session. Maintains a continuity field across multiple sleep cycles, treating the entire practice as a single unfolding territory rather than isolated nightly events.
 
+Guardians are functional personifications of cultivated felt signatures, not entities that must appear. A Guardian may be felt internally, as a change in the dream environment, or as an apparently external presence; dreams often personify a felt quality, and that is valid when it arises naturally, but an external form is optional and should not be forced. No particular metaphysical belief is required. Function, not visual form, is the measure of the practice.
+
 The Guardians are planted before sleep and operate after consciousness has shifted into dream or OBE territory. They are complementary to the Separation Witnesses, which attend the crossing itself.
 
 Cultivation sequence: Recognition → Stability → Depth → Protector → Retroactive.

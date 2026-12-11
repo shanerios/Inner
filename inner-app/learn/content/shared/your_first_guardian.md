@@ -43,6 +43,8 @@ If you've ever walked into a room and known someone was in it before seeing or h
 
 The reason felt sense is more durable than visualization is that it doesn't require the active, constructive part of the mind to maintain it. It can continue beneath the surface of conscious attention — which means it can survive the transition into dream logic where visual imagery cannot be sustained by effort.
 
+**Inside you, or outside you?** A Guardian is a functional personification of a cultivated felt signature: a quality of awareness trained to activate at a specific moment. It does not need to appear as a figure or an independent entity. You may feel it internally, notice it as a change in the dream around you, or meet it as an apparently external presence — or something between these. Dreams naturally translate feelings into characters, spaces, and presences, so an entity-like form is valid if it arises on its own, but it is neither required nor the goal. Don't force a form. The practice does not ask you to hold any particular metaphysical belief; what defines your Guardian is its recognizable function, not how it looks.
+
 ---
 
 ### 2. Building the Felt Sense

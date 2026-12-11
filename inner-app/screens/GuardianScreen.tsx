@@ -15,25 +15,19 @@ import { useFocusEffect } from '@react-navigation/native';
 import * as Haptics from 'expo-haptics';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import {
+  GUARDIANS,
+  canPlayGuardianTrack,
+  getTracksForGuardian,
+  guardianArchwayA11yLabel,
+  guardianTrackA11yLabel,
+  guardianTrackStatusLabel,
+  type GuardianNum,
+  type GuardianTrack,
+} from '../core/guardianCatalog';
+import GuardianAboutModal from '../components/GuardianAboutModal';
+
 const GUARDIAN_SIGIL = require('../assets/images/guardian_active.png');
-
-const GUARDIANS = [
-  { num: 1, roman: 'I',   name: 'RECOGNITION', sigilPct: 0.50 },
-  { num: 2, roman: 'II',  name: 'STABILITY',   sigilPct: 0.23 },
-  { num: 3, roman: 'III', name: 'DEPTH',        sigilPct: 0.76 },
-  { num: 4, roman: 'IV',  name: 'PROTECTOR',   sigilPct: 0.01 },
-  { num: 5, roman: 'V',   name: 'RETROACTIVE', sigilPct: 0.99 },
-] as const;
-
-type GuardianNum = typeof GUARDIANS[number]['num'];
-
-function getTracksForGuardian(num: GuardianNum) {
-  return [
-    { id: `guardian_${num}_cultivation`, title: 'Cultivation', locked: num !== 1 },
-    { id: `guardian_${num}_calibration`, title: 'Calibration', locked: true },
-    { id: `guardian_${num}_field`,       title: 'Field',        locked: true },
-  ];
-}
 
 const FADE = 400;
 const SWITCH_OUT = 150;
@@ -47,7 +41,8 @@ export default function GuardianScreen({ navigation }: any) {
 
   const [activeGuardian, setActiveGuardian] = useState<GuardianNum | null>(null);
   const isDetailRef = useRef(false);
-  const [lockedFlash, setLockedFlash] = useState<string | null>(null);
+  const [unavailableFlash, setUnavailableFlash] = useState<string | null>(null);
+  const [showAbout, setShowAbout] = useState(false);
 
   // Animated values
   const chambersLabelOpacity = useRef(new Animated.Value(1)).current;
@@ -146,11 +141,12 @@ export default function GuardianScreen({ navigation }: any) {
     else navigation.popTo('Home');
   };
 
-  const handleTrackPress = async (track: ReturnType<typeof getTracksForGuardian>[number]) => {
-    if (track.locked) {
+  const handleTrackPress = async (track: GuardianTrack) => {
+    // Unfinished work is never sent to the paywall: subscribing does not unlock it.
+    if (!canPlayGuardianTrack(track)) {
       try { await Haptics.selectionAsync(); } catch {}
-      setLockedFlash(track.id);
-      setTimeout(() => setLockedFlash(null), 1200);
+      setUnavailableFlash(track.id);
+      setTimeout(() => setUnavailableFlash(null), 1600);
       return;
     }
     try { await Haptics.selectionAsync(); } catch {}
@@ -172,6 +168,20 @@ export default function GuardianScreen({ navigation }: any) {
       <Animated.Text style={[styles.chambersLabel, { opacity: chambersLabelOpacity }]}>
         GUARDIANS
       </Animated.Text>
+
+      {/* "?" — opens the Guardian explanation, styled like The Garden's info button */}
+      <Pressable
+        onPress={() => {
+          Haptics.selectionAsync().catch(() => {});
+          setShowAbout(true);
+        }}
+        hitSlop={10}
+        accessibilityRole="button"
+        accessibilityLabel="What is a Guardian?"
+        style={[styles.infoButton, { top: insets.top + 12 }]}
+      >
+        <Text style={styles.infoButtonText}>?</Text>
+      </Pressable>
 
       {/* Detail header */}
       <Animated.View
@@ -205,31 +215,31 @@ export default function GuardianScreen({ navigation }: any) {
       <Pressable
         onPress={() => transitionToGuardian(1)}
         accessibilityRole="button"
-        accessibilityLabel="Guardian I — Recognition"
+        accessibilityLabel={guardianArchwayA11yLabel(1)}
         style={[styles.archwayCenter, { width: 120, height: screenHeight * 0.26 }]}
       />
       <Pressable
         onPress={() => transitionToGuardian(2)}
         accessibilityRole="button"
-        accessibilityLabel="Guardian II — Stability"
+        accessibilityLabel={guardianArchwayA11yLabel(2)}
         style={[styles.archwayLeft2, { width: 100, height: screenHeight * 0.22 }]}
       />
       <Pressable
         onPress={() => transitionToGuardian(3)}
         accessibilityRole="button"
-        accessibilityLabel="Guardian III — Depth"
+        accessibilityLabel={guardianArchwayA11yLabel(3)}
         style={[styles.archwayRight2, { width: 100, height: screenHeight * 0.22 }]}
       />
       <Pressable
         onPress={() => transitionToGuardian(4)}
         accessibilityRole="button"
-        accessibilityLabel="Guardian IV — Protector"
+        accessibilityLabel={guardianArchwayA11yLabel(4)}
         style={[styles.archwayLeft1, { width: (screenWidth - 120 - 100 * 2) / 2, height: screenHeight * 0.20 }]}
       />
       <Pressable
         onPress={() => transitionToGuardian(5)}
         accessibilityRole="button"
-        accessibilityLabel="Guardian V — Retroactive"
+        accessibilityLabel={guardianArchwayA11yLabel(5)}
         style={[styles.archwayRight1, { width: (screenWidth - 120 - 100 * 2) / 2, height: screenHeight * 0.20 }]}
       />
 
@@ -240,22 +250,34 @@ export default function GuardianScreen({ navigation }: any) {
           { opacity: trackListOpacity, transform: [{ translateY: trackListTranslateY }] },
         ]}
       >
-        {displayTracks.map((track, idx) => (
+        {displayTracks.map((track, idx) => {
+          const playable = canPlayGuardianTrack(track);
+          const statusLabel = guardianTrackStatusLabel(track);
+          return (
           <View key={track.id}>
             <Pressable
               accessibilityRole="button"
-              accessibilityLabel={track.locked ? `${track.title} — locked` : `Play ${track.title}`}
-              style={({ pressed }) => [styles.trackRow, { opacity: pressed && !track.locked ? 0.65 : 1 }]}
+              accessibilityLabel={guardianTrackA11yLabel(track)}
+              accessibilityState={{ disabled: !playable }}
+              style={({ pressed }) => [styles.trackRow, { opacity: pressed && playable ? 0.65 : 1 }]}
               onPress={() => handleTrackPress(track)}
             >
-              <Text style={[styles.trackTitle, track.locked && styles.trackTitleLocked]}>
-                {lockedFlash === track.id ? 'Locked' : track.title}
+              <Text style={[styles.trackTitle, !playable && styles.trackTitleUnavailable]}>
+                {track.title}
               </Text>
+              {statusLabel && (
+                <Text style={[styles.trackStatus, track.status === 'free' && styles.trackStatusFree]}>
+                  {unavailableFlash === track.id ? 'Still in production' : statusLabel}
+                </Text>
+              )}
             </Pressable>
             {idx < displayTracks.length - 1 && <View style={styles.divider} />}
           </View>
-        ))}
+          );
+        })}
       </Animated.View>
+
+      <GuardianAboutModal visible={showAbout} onDismiss={() => setShowAbout(false)} />
 
       {/* Return */}
       <Pressable
@@ -373,8 +395,39 @@ const styles = StyleSheet.create({
     color: '#EDE8FA',
     textAlign: 'center',
   },
-  trackTitleLocked: {
-    color: 'rgba(237,232,250,0.35)',
+  trackTitleUnavailable: {
+    color: 'rgba(237,232,250,0.45)',
+  },
+  trackStatus: {
+    marginTop: 3,
+    fontFamily: 'Inter-ExtraLight',
+    fontSize: 10,
+    letterSpacing: 1.6,
+    textTransform: 'uppercase',
+    color: 'rgba(237,232,250,0.55)',
+    textAlign: 'center',
+  },
+  trackStatusFree: {
+    color: 'rgba(245,190,110,0.85)',
+  },
+  infoButton: {
+    position: 'absolute',
+    right: 16,
+    width: 34,
+    height: 34,
+    borderRadius: 17,
+    backgroundColor: 'rgba(0,0,0,0.30)',
+    borderWidth: 1,
+    borderColor: 'rgba(255,255,255,0.12)',
+    alignItems: 'center',
+    justifyContent: 'center',
+    zIndex: 20,
+  },
+  infoButtonText: {
+    fontFamily: 'Inter-ExtraLight',
+    color: '#EDEAF6',
+    fontSize: 16,
+    lineHeight: 16,
   },
   divider: {
     height: StyleSheet.hairlineWidth,

@@ -4,7 +4,7 @@ import { useVideoPlayer, VideoView } from '../core/memorySafeVideo';
 import { StatusBar } from 'expo-status-bar';
 import React, { useEffect, useMemo, useRef } from 'react';
 import { Alert, Animated, AppState, Easing, Image, Modal, Platform, Pressable, ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
-import { Directions, Gesture, GestureDetector } from 'react-native-gesture-handler';
+import { Directions, Gesture, GestureDetector, State } from 'react-native-gesture-handler';
 import { safePresentPaywall } from '../src/core/subscriptions/safePresentPaywall';
 import { hasInnerAccess } from '../src/core/subscriptions/revenueCat';
 import { isAerisLimitReached } from '../src/core/aeris/aerisUsage';
@@ -12,6 +12,8 @@ import FogPulse from '../components/FogPulse';
 import HomeAuraContinuity from '../components/HomeAuraContinuity';
 import SettingsModal from '../components/SettingsModal';
 import { trackOnboardingCompletedIfStarted } from '../core/onboardingAnalytics';
+import { track } from '../core/analytics';
+import { createGuardianPanTracker, guardianPanIntent, type GuardianPanThresholds } from '../core/guardianOrbGesture';
 import * as ThresholdEngine from '../src/core/thresholds/ThresholdEngine';
 
 import { useFocusEffect, useIsFocused } from '@react-navigation/native';
@@ -256,6 +258,7 @@ const tourStyles = StyleSheet.create({
 // (not just "Next") is the intended way through. Kept as constants so the
 // gesture handlers and the tap handler agree on which steps they gate.
 const GUARDIAN_SWIPE_STEP_INDEX = 1;
+const GUARDIAN_TAP_STEP_INDEX = 2;
 
 export default function HomeScreen({ navigation, route }: any) {
   const morningReturnContinuation = useMorningReturnContinuation();
@@ -1657,6 +1660,62 @@ const pan = useMemo(
     [gesturesDisabled, SCREEN_W, goToSoundscapes, EDGE_GUARD]
   );
 
+  // Every gesture that reveals the Guardian orb goes through here, so a quick swipe that both the orb pan and the
+  // fallback fling recognise still flips the orb, advances the tour and is reported only once.
+  const revealGuardianFromGesture = useCallback((method: 'pan' | 'fling') => {
+    if (isGuardianOrbRef.current || orbFlipAnimatingRef.current) return;
+    // Mid-tour, this gesture only "counts" on its dedicated step — a stray
+    // swipe-up while a different tooltip is showing shouldn't skip ahead.
+    if (tourRunning && tourRef.current?.current !== GUARDIAN_SWIPE_STEP_INDEX) return;
+    flipGuardianFnRef.current?.();
+    track('guardian_orb_revealed', { method, during_tour: tourRunning });
+    if (tourRunning) tourRef.current?.next();
+  }, [tourRunning]);
+
+  // Orb-scoped upward pan: a short or slow drag that begins on the orb reveals the Guardian orb. It claims the touch
+  // only after a little upward movement, so taps, long-press, sideways swipes and the Learn Hub fling are unaffected.
+  const guardianPanThresholds = useMemo<GuardianPanThresholds>(() => ({
+    activateUp: verticalScale(8),
+    revealUp: verticalScale(34),
+    revealVelocity: 500,
+    minFastUp: verticalScale(12),
+    maxDrift: scale(36),
+  }), [scale, verticalScale]);
+  const guardianPanTracker = useMemo(() => createGuardianPanTracker(guardianPanThresholds), [guardianPanThresholds]);
+  const guardianPanStartRef = useRef({ x: 0, y: 0 });
+
+  const orbPan = useMemo(
+  () =>
+    Gesture.Pan()
+      .enabled(flingUpEnabled)
+      .runOnJS(true)
+      .manualActivation(true)
+      .onTouchesDown((e, manager) => {
+        const touch = e.allTouches[0];
+        if (e.numberOfTouches !== 1 || !touch || isGuardianOrbRef.current) { manager.fail(); return; }
+        guardianPanStartRef.current = { x: touch.absoluteX, y: touch.absoluteY };
+        if (!guardianPanTracker.begin(touch.absoluteX, touch.absoluteY, orbBoundsRef.current)) manager.fail();
+      })
+      .onTouchesMove((e, manager) => {
+        if (e.state !== State.BEGAN) return;
+        const touch = e.allTouches[0];
+        if (!touch) return;
+        const start = guardianPanStartRef.current;
+        const intent = guardianPanIntent(touch.absoluteX - start.x, touch.absoluteY - start.y, guardianPanThresholds);
+        if (intent === 'activate') manager.activate();
+        else if (intent === 'fail') manager.fail();
+      })
+      .onUpdate((e) => {
+        if (guardianPanTracker.update(e.translationX, e.translationY, e.velocityY)) revealGuardianFromGesture('pan');
+      })
+      .onEnd((e) => {
+        if (guardianPanTracker.end(e.translationX, e.translationY, e.velocityY)) revealGuardianFromGesture('pan');
+      })
+      .onFinalize(() => { guardianPanTracker.reset(); }),
+  [flingUpEnabled, guardianPanThresholds, guardianPanTracker, revealGuardianFromGesture]
+);
+
+  // Fast upward flick: on the orb it is a fallback for the pan above; anywhere else it opens the Learn Hub.
   const flingUp = useMemo(
   () =>
     Gesture.Fling()
@@ -1671,18 +1730,12 @@ const pan = useMemo(
         const { cx, cy, hitDiameter } = orbBoundsRef.current;
         const dist = Math.sqrt((absX - cx) ** 2 + (absY - cy) ** 2);
         if (dist < hitDiameter * 1.2) {
-          if (!isGuardianOrbRef.current) {
-            // Mid-tour, this gesture only "counts" on its dedicated step — a stray
-            // swipe-up while a different tooltip is showing shouldn't skip ahead.
-            if (tourRunning && tourRef.current?.current !== GUARDIAN_SWIPE_STEP_INDEX) return;
-            flipGuardianFnRef.current?.();
-            if (tourRunning) tourRef.current?.next();
-          }
+          revealGuardianFromGesture('fling');
           return;
         }
         goToLearnHub();
       }),
-  [flingUpEnabled, goToLearnHub, tourRunning]
+  [flingUpEnabled, goToLearnHub, revealGuardianFromGesture]
 );
 
   const flingDown = useMemo(
@@ -1706,8 +1759,8 @@ const pan = useMemo(
 
   // Combine pan + fling; whichever recognizes first will win
   const rootGesture = useMemo(
-  () => Gesture.Race(pan, Gesture.Exclusive(flingLeft, flingRight, flingDown), flingUp),
-  [pan, flingLeft, flingRight, flingDown, flingUp]
+  () => Gesture.Race(orbPan, pan, Gesture.Exclusive(flingLeft, flingRight, flingDown), flingUp),
+  [orbPan, pan, flingLeft, flingRight, flingDown, flingUp]
 );
   const navControlsGesture = useMemo(() => Gesture.Native(), []);
   // Some Android devices (gesture nav, certain emulators) report a smaller `window` height than the full
@@ -1751,6 +1804,7 @@ const pan = useMemo(
   // Lunar Whisper: two-sprite swap (default orb ⇄ moon-phase orb)
   const DEFAULT_ORB_SRC = require('../assets/images/orb-enhanced.png');
   const GUARDIAN_ORB_SRC = require('../assets/images/guardian_orb.png');
+  const GUARDIAN_ENTRY_SIGIL = require('../assets/images/guardian_active.png');
 const QUICKCALM_BREATH = require('../assets/audio/quickcalm_breath_v1_mastered.m4a');
 
   // --- Guardian Orb flip state ---
@@ -1842,7 +1896,7 @@ const QUICKCALM_BREATH = require('../assets/audio/quickcalm_breath_v1_mastered.m
       render: ({ next, stop }: any) => (
         <TourTooltip
           title="The Guardians"
-          body="Swipe up on the orb to reveal the Guardian Hall."
+          body="Drag upward on the orb, slowly or quickly, to reveal the Guardian orb."
           stepNum={2}
           total={8}
           onNext={next}
@@ -1855,7 +1909,7 @@ const QUICKCALM_BREATH = require('../assets/audio/quickcalm_breath_v1_mastered.m
       render: ({ next, stop }: any) => (
         <TourTooltip
           title="Guardian Hall"
-          body="Tap the orb when it's in its Guardian state to step into where the five Guardians reside."
+          body="Tap the Guardian orb to enter the hall where the five Guardians reside. The Guardians sigil above the portal opens it too, any time."
           stepNum={3}
           total={8}
           onNext={() => {
@@ -2052,6 +2106,13 @@ const ORB_TOP =
   const SIGIL_TOP = SCREEN_H * 0.50 - SIGIL_SIZE / 2 + PORTAL_GROUP_Y_ADJUST;
   const SIGIL_LEFT_TOP  = SIGIL_TOP;
   const SIGIL_RIGHT_TOP = SIGIL_TOP;
+
+  // Guardians entry: a sigil set into the small engraved circle on the archway above the portal,
+  // the same size as the Journal and Aeris sigils. Measured against the orb so it tracks the portal artwork.
+  const GUARDIAN_ENTRY_SIZE = SIGIL_SIZE;
+  const GUARDIAN_ENTRY_CENTER_Y = ORB_TOP + ORB_WIDTH / 2 - ORB_WIDTH * 0.888;
+  const GUARDIAN_ENTRY_LEFT = ORB_LEFT + ORB_WIDTH / 2 - GUARDIAN_ENTRY_SIZE / 2;
+  const GUARDIAN_ENTRY_TOP = GUARDIAN_ENTRY_CENTER_Y - GUARDIAN_ENTRY_SIZE / 2;
 
   // Welcome message fade-up
   const msgOpacity = useRef(new Animated.Value(0)).current;
@@ -2425,6 +2486,26 @@ const ORB_TOP =
     try { await AsyncStorage.setItem(lastJourneyKey, JSON.stringify(journey)); } catch {}
   };
 
+const openGuardianHall = (source: 'home_entry' | 'orb') => {
+  track('guardian_hall_opened', { source });
+  navigation.navigate('Guardian');
+};
+
+// The visible Guardians sigil under the orb: a direct way into the Guardian Hall, so the orb gesture is never the only one.
+const handleGuardianEntryPress = async () => {
+  track('guardian_entry_selected', { during_tour: tourRunning });
+  try { await Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light); } catch {}
+  if (tourRunning) {
+    // Mid-tour it completes the Guardian Hall step, like tapping the Guardian orb, without leaving Home.
+    if (tourRef.current?.current === GUARDIAN_TAP_STEP_INDEX) {
+      if (isGuardianOrbRef.current) flipDefaultFnRef.current?.();
+      tourRef.current?.next();
+    }
+    return;
+  }
+  openGuardianHall('home_entry');
+};
+
 const handleOrbTap = async () => {
   __DEV__ && console.log('[HOME] Orb tapped');
   if (tourRunning) {
@@ -2441,7 +2522,7 @@ const handleOrbTap = async () => {
 
   if (isGuardianOrbRef.current) {
     try { await Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium); } catch {}
-    navigation.navigate('Guardian');
+    openGuardianHall('orb');
     return;
   }
 
@@ -3213,10 +3294,24 @@ const openInnerFlame = useCallback(async () => {
         {/* Orb spotlight beacon — sized to visual orb bounds, not the hit area.
             Covers steps 0-2: the intro, the swipe-to-reveal step, and the tap step. */}
         <AttachStep
-          index={[0, 1, 2]}
+          index={[0, 1]}
           style={{ position: 'absolute', left: ORB_LEFT, top: ORB_TOP, width: ORB_WIDTH, height: ORB_WIDTH }}
         >
           <View pointerEvents="none" style={{ width: ORB_WIDTH, height: ORB_WIDTH }} />
+        </AttachStep>
+
+        {/* The Guardian Hall step lights the orb and the Guardians sigil above it, since either one enters the hall. */}
+        <AttachStep
+          index={2}
+          style={{
+            position: 'absolute',
+            left: ORB_LEFT,
+            top: GUARDIAN_ENTRY_TOP,
+            width: ORB_WIDTH,
+            height: ORB_TOP + ORB_WIDTH - GUARDIAN_ENTRY_TOP,
+          }}
+        >
+          <View pointerEvents="none" style={{ width: ORB_WIDTH, height: ORB_TOP + ORB_WIDTH - GUARDIAN_ENTRY_TOP }} />
         </AttachStep>
 
         {/* Journal sigil spotlight target */}
@@ -3511,6 +3606,31 @@ const openInnerFlame = useCallback(async () => {
             <Image source={SIGIL_COMMUNITY} resizeMode="contain" style={{ width: '100%', height: '100%' }} />
           </Pressable>
         </Animated.View>
+
+        {/* Guardians entry — opens the Guardian Hall directly; the orb gesture remains as the immersive way in. */}
+        <Pressable
+          onPress={handleGuardianEntryPress}
+          hitSlop={6}
+          accessibilityRole="button"
+          accessibilityLabel="Guardians"
+          accessibilityHint="Opens the Guardian Hall"
+          style={({ pressed }) => ({
+            position: 'absolute',
+            left: GUARDIAN_ENTRY_LEFT,
+            top: GUARDIAN_ENTRY_TOP,
+            width: GUARDIAN_ENTRY_SIZE,
+            height: GUARDIAN_ENTRY_SIZE,
+            opacity: pressed ? 0.4 : 0.6,
+            zIndex: 56,
+            elevation: 56,
+          })}
+        >
+          <Image
+            source={GUARDIAN_ENTRY_SIGIL}
+            resizeMode="contain"
+            style={{ width: '100%', height: '100%' }}
+          />
+        </Pressable>
         </View>{/* end sigil visibility gate */}
       </View>{/* end portalWrap */}
 

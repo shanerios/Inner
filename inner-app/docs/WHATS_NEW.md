@@ -8,6 +8,33 @@ Current production baseline: Inner 3.5 · iOS build 2088 · Android version code
 
 Add user-visible improvements here as they land.
 
+### Detailed product log
+
+- Home has a Guardians sigil set into the engraved circle on the archway above the portal, the same size as the Journal and Aeris sigils and softened to blend with the stone. Tapping it opens the Guardian Hall directly; the orb gesture is no longer the only way in. Screen readers announce it as "Guardians".
+- Revealing the Guardian orb is easier: a short upward drag that starts on the orb works at any speed, instead of only a quick flick. Quick flicks still work, and an upward flick elsewhere still opens the Learn Hub.
+- The Home tour teaches the easier drag and points out the Guardians sigil.
+- Guardian Hall shows what is available honestly: Guardian I's Cultivation is marked **Free**; its other paths and Guardians II–V are marked **In production**. Pressing unfinished work says "Still in production" and never shows a paywall. Screen readers say "in production", not "locked".
+- A "?" button in the top-right corner of the Guardian Hall opens a short note, styled like The Garden's, that explains that Guardians are cultivated felt signatures whose form is personal and need not be an entity, and states current availability. The same clarification is in the "Your First Guardian" lesson.
+
+### Privacy and analytics notes
+
+- New events, no personal data: `guardian_entry_selected` (`during_tour`), `guardian_orb_revealed` (`method`: pan or fling, `during_tour`), `guardian_hall_opened` (`source`: home_entry or orb). Each fires once per action.
+
+### Verification
+
+- Automated: tests for the orb gesture decision (slow and fast upward, too short, downward, too sideways, starting off the orb, once per gesture) and for Guardian availability; full jest suite passes (964 passed, 1 skipped); real type check clean. No linter is configured in this repository.
+- iOS Simulator (iPhone 17 Pro Max, Release build): the sigil sits in the engraved circle and opens the Guardian Hall; the "?" sheet opens and closes; Guardian I shows Cultivation as Free and Calibration and Field as In production; pressing Calibration showed no paywall and did not navigate; sideways swipe to the Chambers still works.
+- Not verifiable in the Simulator: the orb drag. Injected vertical swipes reach neither the new pan nor the old fling on `main`, so this needs a real phone.
+- Still to check on iPhone and Android: slow and quick drags on the orb reveal it once; an upward flick away from the orb opens the Learn Hub; orb tap, double-tap and long-press unchanged; sideways swipes and the Android edge-back gesture; the tour's drag and sigil steps; the "Still in production" message; VoiceOver and TalkBack labels; the three events arriving in PostHog from a device build.
+
+### Website companion (getinner.app, ships separately)
+
+- `guardians.html`: a "What are the Guardians?" section after About the Book, a visible "Are Guardians dream entities?" FAQ before the closing call to action, FAQPage structured data in the same form as `lucid-dreaming.html`, and the availability note now says Guardian 1 Cultivation is free in Inner, everything else is in production, and a subscription does not unlock it yet. Not deployed.
+
+### Future book revision (not part of this release)
+
+- The Guardians manuscript source is `learn/content/research/guardian_ecology_manuscript.md` (with `guardian_ecology_formatted.docx`). A future subsection belongs in "The Phenomenology of Guardian Presence", between "I. Phenomenology as Method" and "II. The Recognition Guardian": felt presence versus a visualized entity; internal, environmental and externally perceived forms; dream personification; metaphysical openness; function as the measure of success. Do not rebuild or republish the book until then.
+
 ## Inner 3.5 — iOS build 2088 · Android version code 72 · Android live November 1, 2026 · iOS live November 2, 2026
 
 Built from main at `3704ca2`. Previous production baseline: Inner 3.4 · iOS build 2086 · Android version code 70
