@@ -664,6 +664,11 @@ export default function OvernightJourneyScreen() {
   // The title block is two lines, about 82 tall, starting at 126 (plus the Android offset).
   const overnightTitleBottom = insets.top + 126 + 82 + (Platform.OS === 'android' ? 30 : 0);
   const overnightTop = overnightTitleBottom + TITLE_CONTENT_GAP;
+  // The title band: starts just above the title, and the list is cut off at its bottom so scrolled items disappear
+  // behind it instead of showing over the video above.
+  const overnightTitleTop = insets.top + 126 + (Platform.OS === 'android' ? 30 : 0);
+  const overnightBandBottom = overnightTitleBottom + 6;
+  const overnightListClipTop = Math.min(overnightBandBottom, overnightTop);
 
   return (
     <View style={styles.root}>
@@ -676,7 +681,7 @@ export default function OvernightJourneyScreen() {
         <Text style={[Typography.display, styles.title]}>Overnight Journey</Text>
         <Text style={[Typography.body, styles.subtitle]}>Tell Inner where you’d like to go.</Text>
       </View>
-      <ScrollView contentContainerStyle={[styles.content, { paddingTop: overnightTop, paddingBottom: insets.bottom + 34 }]} showsVerticalScrollIndicator={false}>
+      <ScrollView style={{ marginTop: overnightListClipTop, overflow: 'hidden' }} contentContainerStyle={[styles.content, { paddingTop: overnightTop - overnightListClipTop, paddingBottom: insets.bottom + 34 }]} showsVerticalScrollIndicator={false}>
         <View style={styles.intention}>
           <Text style={styles.label}>WHAT ARE YOU SEEKING TONIGHT?</Text>
           <Text style={[Typography.display, styles.intentionValue]}>Become Lucid</Text>
@@ -859,7 +864,7 @@ export default function OvernightJourneyScreen() {
           <Text style={styles.returnText}>RETURN</Text>
         </Pressable>
       </ScrollView>
-      <ScreenTopFade solid={overnightTitleBottom} end={overnightTop + TOP_FADE_OVERLAP} />
+      <ScreenTopFade from={overnightTitleTop - 28} feather={28} solid={overnightBandBottom} end={overnightTop + TOP_FADE_OVERLAP} />
       {INNER_LAB_BUILD ? (
         <Modal visible={inspectorVisible} transparent animationType="fade" onRequestClose={() => setInspectorVisible(false)}>
           <View style={styles.inspectorBackdrop}>

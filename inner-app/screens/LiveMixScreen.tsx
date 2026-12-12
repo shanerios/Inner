@@ -162,6 +162,11 @@ export default function LiveMixScreen() {
   const [headerBottom, setHeaderBottom] = useState(0);
   const titleBottom = headerBottom > 0 ? headerBottom : insets.top + 214 - TITLE_CONTENT_GAP + (Platform.OS === 'android' ? 30 : 0);
   const mixerTop = titleBottom + TITLE_CONTENT_GAP;
+  // The title band starts just above the title; the mixer is cut off at its bottom so scrolled controls disappear
+  // behind it instead of showing over the video above.
+  const titleTop = insets.top + 126 + (Platform.OS === 'android' ? 30 : 0);
+  const bandBottom = titleBottom + 6;
+  const mixerClipTop = Math.min(bandBottom, mixerTop);
 
   return (
     <View style={styles.root}>
@@ -175,14 +180,14 @@ export default function LiveMixScreen() {
         </Pressable>
         {error ? <Text style={styles.error}>{error}</Text> : null}
       </View>
-      <View style={[styles.mixer, { top: 0, bottom: insets.bottom + 62 }]}>
+      <View style={[styles.mixer, { top: mixerClipTop, bottom: insets.bottom + 62, overflow: 'hidden' }]}>
         <ProceduralMixerPanel
           config={config}
           onPatch={applyPatch}
           isPlaying={isPlaying}
           onClose={() => {}}
           standalone
-          contentTopInset={mixerTop}
+          contentTopInset={mixerTop - mixerClipTop}
           preview={{
             labelFor: presentation.labelFor as (world: string) => string | null,
             note: presentation.note,
@@ -191,7 +196,7 @@ export default function LiveMixScreen() {
           }}
         />
       </View>
-      <ScreenTopFade solid={titleBottom} end={mixerTop + TOP_FADE_OVERLAP} zIndex={1} />
+      <ScreenTopFade from={titleTop - 28} feather={28} solid={bandBottom} end={mixerTop + TOP_FADE_OVERLAP} zIndex={1} />
       <Pressable onPress={() => void returnToJourneys()} accessibilityRole="button" accessibilityLabel="Return to Lucid Journeys" style={[styles.returnButton, { bottom: insets.bottom + 16 }]}>
         <Text style={styles.returnText}>RETURN</Text>
       </Pressable>

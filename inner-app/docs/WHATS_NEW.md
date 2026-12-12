@@ -16,6 +16,7 @@ Add user-visible improvements here as they land.
 - Guardian Hall shows what is available honestly: Guardian I's Cultivation is marked **Free**; its other paths and Guardians II–V are marked **In production**. Pressing unfinished work says "Still in production" and never shows a paywall. Screen readers say "in production", not "locked".
 - A "?" button in the top-right corner of the Guardian Hall opens a short note, styled like The Garden's, that explains that Guardians are cultivated felt signatures whose form is personal and need not be an entity, and states current availability. The same clarification is in the "Your First Guardian" lesson.
 - The rating request ("Has this resonated?") now also counts finished Lucid Journeys, The Induction and Overnight Journeys. One finished journey is never enough on its own, and nobody is asked on their first day with Inner. The existing limits stay: at most three requests per install, at least seven days apart.
+- Lucid Journeys, Overnight Journey, Live Mix and Create a Journey no longer cover the top of the screen with a dark band. The background video shows above the title, and the dark backing now sits only behind the title text. Lists scroll up and disappear behind the title instead of showing above it. Checked on a Pixel 8 Pro; Create a Journey was not viewable on the Lab build (paywalled), so it is untested on a device.
 
 ### Privacy and analytics notes
 

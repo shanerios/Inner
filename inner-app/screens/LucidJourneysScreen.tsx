@@ -480,6 +480,11 @@ export default function LucidJourneysScreen() {
   };
 
   const listTop = insets.top + (Platform.OS === 'android' ? 236 : Math.max(206, INTRO_TOP + introHeight + INTRO_GAP));
+  // Where the title block actually sits (Android nudges it down 30), and the line below it where the list is cut off,
+  // so scrolled items disappear behind the title band instead of showing above it.
+  const introTop = insets.top + INTRO_TOP + (Platform.OS === 'android' ? 30 : 0);
+  const titleBandBottom = introTop + introHeight + 6;
+  const listClipTop = Math.min(titleBandBottom, listTop);
 
   return (
     <View style={styles.root}>
@@ -524,8 +529,8 @@ export default function LucidJourneysScreen() {
       </Pressable>
 
       <ScrollView
-        style={styles.scrollViewport}
-        contentContainerStyle={[styles.content, { paddingTop: listTop, paddingBottom: insets.bottom + 28 }]}
+        style={[styles.scrollViewport, { marginTop: listClipTop }]}
+        contentContainerStyle={[styles.content, { paddingTop: listTop - listClipTop, paddingBottom: insets.bottom + 28 }]}
         showsVerticalScrollIndicator={false}
         keyboardShouldPersistTaps="handled"
       >
@@ -789,7 +794,7 @@ export default function LucidJourneysScreen() {
           <Text style={styles.returnText}>RETURN</Text>
         </Pressable>
       </ScrollView>
-      <ScreenTopFade solid={insets.top + INTRO_TOP + introHeight + (Platform.OS === 'android' ? 30 : 0)} end={listTop + TOP_FADE_OVERLAP} zIndex={1} />
+      <ScreenTopFade from={introTop - 28} feather={28} solid={titleBandBottom} end={listTop + TOP_FADE_OVERLAP} zIndex={1} />
 
       <Modal
         visible={Boolean(pendingReflection) && morningReflectionVisible}

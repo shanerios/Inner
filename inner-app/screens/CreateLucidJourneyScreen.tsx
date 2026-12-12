@@ -2,7 +2,7 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { Alert, KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { LinearGradient } from 'expo-linear-gradient';
+import ScreenTopFade, { TOP_FADE_OVERLAP } from '../components/ScreenTopFade';
 import { useVideoPlayer, VideoView } from '../core/memorySafeVideo';
 import { createJourneyPreview, createPersonalizedLucidJourney, PersonalizedLucidJourneyAnswers, savePersonalizedJourney } from '../core/audio';
 import { openPaywall } from '../src/core/subscriptions/paywallController';
@@ -99,20 +99,29 @@ export default function CreateLucidJourneyScreen() {
     </View>
   );
 
+  // The title band starts just above the title (Android nudges it down 30) and the form is cut off at its bottom,
+  // so scrolled fields disappear behind it instead of showing over the video above.
+  const [headerHeight, setHeaderHeight] = useState(82);
+  const titleTop = insets.top + 96 + (Platform.OS === 'android' ? 30 : 0);
+  const bandBottom = titleTop + headerHeight + 6;
+  const contentTop = insets.top + (Platform.OS === 'android' ? 220 : 190);
+  const listClipTop = Math.min(bandBottom, contentTop);
+
   return (
     <View style={styles.root}>
       <VideoView player={background} contentFit="cover" style={StyleSheet.absoluteFill} nativeControls={false} allowsFullscreen={false} allowsPictureInPicture={false} />
       <View style={styles.veil} pointerEvents="none" />
       <View
         pointerEvents="none"
+        onLayout={event => setHeaderHeight(event.nativeEvent.layout.height)}
         style={[styles.fixedHeader, { top: insets.top + 96 }, Platform.OS === 'android' && styles.androidFixedHeader]}
       >
         <Text style={[Typography.display, styles.title]}>Create a Journey</Text>
         <Text style={[Typography.body, styles.subtitle]}>Shape a practice around the way you want to enter the night.</Text>
       </View>
       <ScrollView
-        style={styles.scroll}
-        contentContainerStyle={[styles.content, { paddingTop: insets.top + (Platform.OS === 'android' ? 220 : 190), paddingBottom: insets.bottom + 36 }]}
+        style={[styles.scroll, { marginTop: listClipTop, overflow: 'hidden' }]}
+        contentContainerStyle={[styles.content, { paddingTop: contentTop - listClipTop, paddingBottom: insets.bottom + 36 }]}
         showsVerticalScrollIndicator={false}
         alwaysBounceVertical={false}
       >
@@ -144,12 +153,7 @@ export default function CreateLucidJourneyScreen() {
         </Pressable>
         <Pressable onPress={() => navigation.goBack()} style={styles.returnButton}><Text style={styles.returnText}>RETURN</Text></Pressable>
       </ScrollView>
-      <LinearGradient
-        pointerEvents="none"
-        colors={['rgba(2,4,11,0.98)', 'rgba(2,4,11,0.9)', 'rgba(2,4,11,0)']}
-        locations={[0, 0.7, 1]}
-        style={[styles.headerMask, { height: insets.top + (Platform.OS === 'android' ? 224 : 194) }]}
-      />
+      <ScreenTopFade from={titleTop - 28} feather={28} solid={bandBottom} end={contentTop + TOP_FADE_OVERLAP} zIndex={2} />
 
       <Modal visible={nameModalVisible} transparent animationType="fade" onRequestClose={() => setNameModalVisible(false)}>
         <KeyboardAvoidingView style={styles.modalRoot} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
@@ -182,7 +186,6 @@ const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: '#02040B' }, veil: { ...StyleSheet.absoluteFillObject, backgroundColor: 'rgba(0,0,0,0.58)' },
   scroll: { flex: 1 },
   content: { paddingHorizontal: 24 },
-  headerMask: { position: 'absolute', top: 0, left: 0, right: 0, zIndex: 2 },
   fixedHeader: { position: 'absolute', left: 24, right: 24, zIndex: 3, alignItems: 'center' },
   androidFixedHeader: { transform: [{ translateY: 30 }] },
   title: { color: '#F4F1FA', fontSize: 24, textAlign: 'center' },
