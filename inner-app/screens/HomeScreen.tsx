@@ -3426,7 +3426,9 @@ const openInnerFlame = useCallback(async () => {
 
         {/* Sigil visibility gate — hides both sigils during Quick Calm without
             removing them from portalWrap's stacking context (keeps touches working) */}
-        <View style={{ ...StyleSheet.absoluteFillObject, opacity: quickCalmVisible ? 0 : 1 }} pointerEvents="box-none">
+        {/* collapsable={false}: at full opacity this wrapper has only layout props, so Android flattens it away, and
+            fading it in and out for Quick Calm re-parents its children, which can leave the orb unable to take touches. */}
+        <View collapsable={false} style={{ ...StyleSheet.absoluteFillObject, opacity: quickCalmVisible ? 0 : 1 }} pointerEvents="box-none">
         {/* Left Sigil Halo — Lavender (soft PNG radial) */}
         <Animated.Image
           source={HALO_LAVENDER}
