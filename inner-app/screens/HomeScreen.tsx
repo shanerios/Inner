@@ -3,7 +3,7 @@ import { Asset } from 'expo-asset';
 import { useVideoPlayer, VideoView } from '../core/memorySafeVideo';
 import { StatusBar } from 'expo-status-bar';
 import React, { useEffect, useMemo, useRef } from 'react';
-import { Alert, Animated, AppState, Easing, Image, Modal, Platform, Pressable, ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { Alert, Animated, AppState, Easing, Image, LayoutChangeEvent, Modal, Platform, Pressable, ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { Directions, Gesture, GestureDetector } from 'react-native-gesture-handler';
 import { safePresentPaywall } from '../src/core/subscriptions/safePresentPaywall';
 import { hasInnerAccess } from '../src/core/subscriptions/revenueCat';
@@ -272,6 +272,8 @@ export default function HomeScreen({ navigation, route }: any) {
   const {
     width: SCREEN_W,
     height: SCREEN_H,
+    frameWidth: FRAME_W,
+    frameHeight: FRAME_H,
     scale,
     verticalScale,
     matchesCompactLayout,
@@ -975,6 +977,8 @@ const loop = Animated.loop(
   // The welcome never shares the screen with the tour, and the card steps aside while the tour runs.
   const inductionWelcomeVisible = inductionVisibleOffer === 'welcome' && !tourRunning;
   const inductionCardVisible = inductionVisibleOffer === 'quiet' && !tourRunning;
+  // Height of whichever card is showing above the orb; used to fit it above the Guardians sigil on any screen.
+  const [topCardHeight, setTopCardHeight] = React.useState(0);
   const inductionOfferedSurfaceRef = React.useRef<InductionSurface | null>(null);
   useEffect(() => {
     const surface: InductionSurface | null = inductionWelcomeVisible ? 'welcome' : inductionCardVisible ? 'card' : null;
@@ -2047,11 +2051,7 @@ const QUICKCALM_BREATH = require('../assets/audio/quickcalm_breath_v1_mastered.m
   // Full-bleed cover inside the entire screen (no top/bottom gaps)
   const BG_BOX_W = SCREEN_W;
   const BG_VERTICAL_SHIFT = 0;
-  // Bleed under status + nav bars and into any extra area not included in `window` height
-  const BG_BOX_H =
-    SCREEN_H + insets.top + insets.bottom + NAV_FUDGE + verticalScale(12); // cushion to ensure no edge seams
   const BG_BOX_LEFT = 0;
-  const BG_BOX_TOP = -insets.top;
 
   const HERO_MIN = Math.max(verticalScale(300), SCREEN_H - verticalScale(480)); // ensures CTA sits near bottom of first viewport
 
@@ -2061,26 +2061,31 @@ const QUICKCALM_BREATH = require('../assets/audio/quickcalm_breath_v1_mastered.m
   const phoneOrbPct = isCompactPhone ? phoneOrbPctBase * 0.88 : phoneOrbPctBase;
   const ORB_SIZE_PCT = isTablet ? 0.18 : phoneOrbPct;
 
-// ORIGINAL placement for phones (before tablet tweak)
-const ORB_Y_OFFSET_PHONE = verticalScale(-75);
+// The portal is painted into the background video, which fills the whole root frame with a "cover" crop, so where
+// the portal lands on screen depends on the screen's shape. Anchor the orb and sigils to the portal's position in the
+// video (measured on the 936x2208 frame) and work out where the crop puts it, so they track it on every screen.
+const HOME_VIDEO_W = 936;
+const HOME_VIDEO_H = 2208;
+const PORTAL_VIDEO_X = 465;      // centre of the portal opening
+const PORTAL_VIDEO_Y = 826;
+const GUARDIAN_VIDEO_Y = 576;    // the small engraved circle above the portal
+const SIGIL_ROW_VIDEO_Y = 1117;  // the medallion below the portal, which the Journal and Aeris sigils flank
 
-// Updated placement for tablets (the one you said looks great)
-const ORB_Y_OFFSET_TABLET = verticalScale(-90);
+const widthFitScale = FRAME_W / HOME_VIDEO_W;
+const coverScale = Math.max(widthFitScale, FRAME_H / HOME_VIDEO_H);
+const videoOffsetX = (FRAME_W - HOME_VIDEO_W * coverScale) / 2;
+const videoOffsetY = (FRAME_H - HOME_VIDEO_H * coverScale) / 2;
+const videoToScreenY = (videoY: number) => videoOffsetY + videoY * coverScale;
 
-// Apply device-appropriate offset
-const ORB_Y_OFFSET = isTablet ? ORB_Y_OFFSET_TABLET : ORB_Y_OFFSET_PHONE;
+// Tablets keep their hand-tuned placement; phones follow the portal.
+const TABLET_BOX_H = SCREEN_H + insets.top + insets.bottom + verticalScale(12);
+const TABLET_GROUP_Y_ADJUST = verticalScale(Platform.OS === 'android' ? 40 : 15);
+const TABLET_ORB_CENTER_Y = -insets.top + TABLET_BOX_H * 0.461 + verticalScale(-90) - verticalScale(10) + TABLET_GROUP_Y_ADJUST;
 
-// The foreground artwork was tuned against the old inset video box. Now that
-// the MP4 fills the physical root, keep the orb and sigils aligned as one group
-// with the portal in that full-root cover crop. Android gains more vertical
-// frame than iOS, so it needs the larger correction.
-const PORTAL_GROUP_Y_ADJUST = verticalScale(Platform.OS === 'android' ? 40 : 15);
-
-const ORB_WIDTH = BG_BOX_W * ORB_SIZE_PCT;
-const ORB_LEFT  = BG_BOX_LEFT + BG_BOX_W * 0.499 - ORB_WIDTH / 2;
-const ORB_TOP =
-  BG_BOX_TOP + BG_BOX_H * 0.461 - ORB_WIDTH / 2 + ORB_Y_OFFSET - verticalScale(10)
-  + PORTAL_GROUP_Y_ADJUST;
+// Orb size follows the screen width; on very tall screens the video is height-fit and the portal grows, so the orb does too.
+const ORB_WIDTH = BG_BOX_W * ORB_SIZE_PCT * (isTablet ? 1 : coverScale / widthFitScale);
+const ORB_LEFT  = isTablet ? BG_BOX_LEFT + BG_BOX_W * 0.499 - ORB_WIDTH / 2 : videoOffsetX + PORTAL_VIDEO_X * coverScale - ORB_WIDTH / 2;
+const ORB_TOP   = (isTablet ? TABLET_ORB_CENTER_Y : videoToScreenY(PORTAL_VIDEO_Y)) - ORB_WIDTH / 2;
 
   const ORB_HIT_DIAMETER = Math.min(
     scale(isCompactPhone ? 135 : 150),
@@ -2098,9 +2103,6 @@ const ORB_TOP =
   const SIGIL_SIZE_PCT = isTablet ? 0.085 : 0.11; // slightly smaller on tablets
   const SIGIL_SIZE = BG_BOX_W * SIGIL_SIZE_PCT;
 
-  // Vertical placement near the orb base
-  const SIGIL_CENTER_Y = ORB_TOP + ORB_WIDTH * 0.95;
-
   // Horizontal centers (symmetry around orb center ~0.499)
   const SIGIL_LEFT_CENTER_X  = BG_BOX_LEFT + BG_BOX_W * 0.34;
   const SIGIL_RIGHT_CENTER_X = BG_BOX_LEFT + BG_BOX_W * 0.66;
@@ -2108,16 +2110,36 @@ const ORB_TOP =
   // Convert centers to top-left for absolute positioning
   const SIGIL_LEFT_LEFT  = SIGIL_LEFT_CENTER_X  - SIGIL_SIZE / 2 - scale(15);
   const SIGIL_RIGHT_LEFT = SIGIL_RIGHT_CENTER_X - SIGIL_SIZE / 2 + scale(15);
-  const SIGIL_TOP = SCREEN_H * 0.50 - SIGIL_SIZE / 2 + PORTAL_GROUP_Y_ADJUST;
+  const SIGIL_TOP = (isTablet ? SCREEN_H * 0.50 + TABLET_GROUP_Y_ADJUST : videoToScreenY(SIGIL_ROW_VIDEO_Y)) - SIGIL_SIZE / 2;
   const SIGIL_LEFT_TOP  = SIGIL_TOP;
   const SIGIL_RIGHT_TOP = SIGIL_TOP;
 
   // Guardians entry: a sigil set into the small engraved circle on the archway above the portal,
-  // the same size as the Journal and Aeris sigils. Measured against the orb so it tracks the portal artwork.
+  // the same size as the Journal and Aeris sigils. Anchored to the artwork in the video, so it tracks the portal.
   const GUARDIAN_ENTRY_SIZE = SIGIL_SIZE;
-  const GUARDIAN_ENTRY_CENTER_Y = ORB_TOP + ORB_WIDTH / 2 - ORB_WIDTH * 0.888;
+  const GUARDIAN_ENTRY_CENTER_Y = isTablet ? ORB_TOP + ORB_WIDTH / 2 - ORB_WIDTH * 0.888 : videoToScreenY(GUARDIAN_VIDEO_Y);
   const GUARDIAN_ENTRY_LEFT = ORB_LEFT + ORB_WIDTH / 2 - GUARDIAN_ENTRY_SIZE / 2;
   const GUARDIAN_ENTRY_TOP = GUARDIAN_ENTRY_CENTER_Y - GUARDIAN_ENTRY_SIZE / 2;
+
+  // The cards above the orb (Induction, Tonight, Morning Return, experiment) share one slot. Whatever the screen
+  // height, the card is shrunk, if it must be, so it ends above the Guardians sigil instead of crowding it.
+  const TOP_CARD_TOP = insets.top + verticalScale(16);
+  const topCardRoom = GUARDIAN_ENTRY_TOP - verticalScale(8) - TOP_CARD_TOP;
+  const topCardScale = topCardHeight > 0 && topCardRoom > 0 ? Math.min(1, Math.max(0.7, topCardRoom / topCardHeight)) : 1;
+  const onTopCardLayout = (event: LayoutChangeEvent) => {
+    const next = Math.round(event.nativeEvent.layout.height);
+    if (Math.abs(next - topCardHeight) > 1) setTopCardHeight(next);
+  };
+  const topCardStyle = {
+    position: 'absolute' as const,
+    top: TOP_CARD_TOP,
+    left: 0,
+    right: 0,
+    zIndex: 80,
+    elevation: 80,
+    transform: [{ scale: topCardScale }],
+    transformOrigin: 'top center',
+  };
 
   // Welcome message fade-up
   const msgOpacity = useRef(new Animated.Value(0)).current;
@@ -3117,14 +3139,8 @@ const openInnerFlame = useCallback(async () => {
       {morningReturnContinuation.visible ? (
         <View
           pointerEvents="box-none"
-          style={{
-            position: 'absolute',
-            top: insets.top + verticalScale(16),
-            left: 0,
-            right: 0,
-            zIndex: 80,
-            elevation: 80,
-          }}
+          onLayout={onTopCardLayout}
+          style={topCardStyle}
         >
           <View
             style={{
@@ -3144,14 +3160,8 @@ const openInnerFlame = useCallback(async () => {
       ) : experimentView && !experimentDismissed ? (
         <View
           pointerEvents="box-none"
-          style={{
-            position: 'absolute',
-            top: insets.top + verticalScale(16),
-            left: 0,
-            right: 0,
-            zIndex: 80,
-            elevation: 80,
-          }}
+          onLayout={onTopCardLayout}
+          style={topCardStyle}
         >
           <View style={{ alignSelf: 'center', width: '78%', maxWidth: scale(380), paddingHorizontal: scale(6) }}>
             <ActiveExperimentHomeCard
@@ -3164,14 +3174,8 @@ const openInnerFlame = useCallback(async () => {
       ) : tonightRecommendation && !recommendationDismissed ? (
         <View
           pointerEvents="box-none"
-          style={{
-            position: 'absolute',
-            top: insets.top + verticalScale(16),
-            left: 0,
-            right: 0,
-            zIndex: 80,
-            elevation: 80,
-          }}
+          onLayout={onTopCardLayout}
+          style={topCardStyle}
         >
           <View style={{ alignSelf: 'center', width: '78%', maxWidth: scale(380), paddingHorizontal: scale(6) }}>
             <TonightRecommendationCard
@@ -3184,14 +3188,8 @@ const openInnerFlame = useCallback(async () => {
       ) : inductionCardVisible ? (
         <View
           pointerEvents="box-none"
-          style={{
-            position: 'absolute',
-            top: insets.top + verticalScale(16),
-            left: 0,
-            right: 0,
-            zIndex: 80,
-            elevation: 80,
-          }}
+          onLayout={onTopCardLayout}
+          style={topCardStyle}
         >
           <View style={{ alignSelf: 'center', width: '78%', maxWidth: scale(380), paddingHorizontal: scale(6) }}>
             <InductionCard
