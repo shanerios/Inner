@@ -22,6 +22,10 @@ const Body = _Body ?? ({
 
 /** The intro video is 8 seconds; allow a short late start and a grace period before finishing without its end event. */
 const INTRO_END_WATCHDOG_MS = 10_500;
+/** Checks for a silent intro sound: this many times, this far apart, and only while it has barely begun. */
+const INTRO_SOUND_RETRIES = 6;
+const INTRO_SOUND_RETRY_MS = 350;
+const INTRO_SOUND_RESTART_WINDOW_MS = 2500;
 const SPLASH_TIMESTAMP_KEY = 'inner.splash.lastOpenTimestamp';
 const SPLASH_SKIPPED_TIMESTAMP_KEY = 'inner.splash.lastSkippedTimestamp';
 const TWO_HOURS_MS = 2 * 60 * 60 * 1000;
@@ -235,12 +239,26 @@ export default function SplashScreen() {
       if (ambientSound.current) {
         ambientSound.current.replayAsync().catch(() => {});
       }
-      // Retry once after a short delay in case the sound was still loading
-      setTimeout(() => {
-        if (!cancelled && ambientSound.current) {
-          ambientSound.current.replayAsync().catch(() => {});
+      // The intro sound is its own file (the video has no audio track), and Android can refuse a play
+      // while audio focus is still settling. For the first two seconds, start it again whenever it
+      // is loaded but not playing. A sound that loads after this window starts from loadAmbient.
+      for (let attempt = 0; attempt < INTRO_SOUND_RETRIES && !cancelled && showVideoRef.current; attempt++) {
+        await new Promise<void>(resolve => setTimeout(() => resolve(), INTRO_SOUND_RETRY_MS));
+        if (cancelled || !showVideoRef.current) return;
+        const sound = ambientSound.current;
+        if (!sound) continue;
+        try {
+          const status = await sound.getStatusAsync();
+          if (status.isLoaded && !status.isPlaying && status.positionMillis < INTRO_SOUND_RESTART_WINDOW_MS) {
+            if (__DEV__) console.log('[SplashScreen] intro sound not playing, starting it again', attempt + 1);
+            await sound.replayAsync();
+          } else if (status.isLoaded && status.isPlaying) {
+            return;
+          }
+        } catch (e) {
+          if (__DEV__) console.log('[SplashScreen] intro sound retry failed', e);
         }
-      }, 400);
+      }
     })();
 
     const endSub = videoPlayer.addListener('playToEnd', () => {
