@@ -257,6 +257,9 @@ const tourStyles = StyleSheet.create({
 // Tour step indices where the orb is the spotlight target and a real gesture
 // (not just "Next") is the intended way through. Kept as constants so the
 // gesture handlers and the tap handler agree on which steps they gate.
+/** Tablet top cards: one column of this width, enlarged by at most TABLET_CARD_MAX_SCALE. */
+const TABLET_CARD_WIDTH = 390;
+const TABLET_CARD_MAX_SCALE = 1.3;
 const GUARDIAN_SWIPE_STEP_INDEX = 1;
 const GUARDIAN_TAP_STEP_INDEX = 2;
 
@@ -280,6 +283,12 @@ export default function HomeScreen({ navigation, route }: any) {
   } = useScale();
   const ORB_HIT_OFFSET_X = 0; // tweak to nudge hit-area horizontally
   const ORB_HIT_OFFSET_Y = verticalScale(-30); // tweak to nudge hit-area vertically
+  // Treat iPads and Android tablets differently. Width and aspect ratio keep this platform-agnostic.
+  const isTablet = SCREEN_W >= 768 && SCREEN_H / SCREEN_W < 1.9;
+  // Tablets draw every interface item at its phone size multiplied by this one factor, so their proportions match.
+  const tabletUi = isTablet ? Math.min(1.5, Math.max(1.25, SCREEN_H / 852)) : 1;
+  // The Garden and Chambers plaques take the same share of the width as on a 393 pt phone.
+  const plaqueUi = isTablet ? SCREEN_W / 393 : 1;
   const scrollDepthFull = verticalScale(240);
   const scrollParallaxMax = verticalScale(200);
   const topAffLift = verticalScale(6);
@@ -353,8 +362,8 @@ export default function HomeScreen({ navigation, route }: any) {
         },
         primaryButton: {
           backgroundColor: 'rgba(207,195,224,0.16)',
-          paddingVertical: matchesCompactLayout ? verticalScale(8) : verticalScale(10),
-          paddingHorizontal: matchesCompactLayout ? scale(26) : scale(32),
+          paddingVertical: isTablet ? 10 * tabletUi : matchesCompactLayout ? verticalScale(8) : verticalScale(10),
+          paddingHorizontal: isTablet ? 32 * tabletUi : matchesCompactLayout ? scale(26) : scale(32),
           borderRadius: 12,
           marginBottom: verticalScale(8),
           borderWidth: 1,
@@ -365,6 +374,8 @@ export default function HomeScreen({ navigation, route }: any) {
           alignItems: 'center',
           justifyContent: 'flex-end',
           paddingBottom: verticalScale(12),
+          // Tablets have spare floor under My Journey; the drop makes room for the card above the welcome line.
+          top: isTablet ? 28 * tabletUi : 0,
           zIndex: 70,
           elevation: 70,
         },
@@ -473,14 +484,14 @@ export default function HomeScreen({ navigation, route }: any) {
         },
         navZoneLeft: {
           position: 'absolute',
-          left: -20,
+          left: -20 * plaqueUi,
           top: '52%',
           alignItems: 'center',
           zIndex: 61,
         },
         navZoneRight: {
           position: 'absolute',
-          right: -15,
+          right: -15 * plaqueUi,
           top: '52%',
           alignItems: 'center',
           zIndex: 61,
@@ -546,7 +557,7 @@ export default function HomeScreen({ navigation, route }: any) {
           elevation: 200,
         },
       }),
-    [scale, verticalScale, matchesCompactLayout],
+    [scale, verticalScale, matchesCompactLayout, tabletUi, plaqueUi],
   );
 
   // Orb breath scale driven by shared breath
@@ -1782,9 +1793,6 @@ const pan = useMemo(
   const isWide = AR < 1.95;       // e.g., Galaxy Ultra–class, custom wide emulators
   const isTall = AR > 2.10;       // very tall phones (Edge/Xperia–like)
 
-  // Treat larger-width devices (e.g., iPads / tablets) differently for hero sizing.
-  // This is a simple breakpoint off logical width and AR so it stays platform-agnostic.
-  const isTablet = SCREEN_W >= 768 && AR < 1.9;
   // Short-phone class (e.g. iPhone SE): smaller orb — see utils/scale matchesCompactLayout + !isTablet
   const isCompactPhone = !isTablet && matchesCompactLayout;
 
@@ -2059,7 +2067,7 @@ const QUICKCALM_BREATH = require('../assets/audio/quickcalm_breath_v1_mastered.m
   // Orb anchored inside the background box — baseline tuned for phones, with tablet tweaks
   const phoneOrbPctBase = isWide ? 0.315 : 0.3;
   const phoneOrbPct = isCompactPhone ? phoneOrbPctBase * 0.88 : phoneOrbPctBase;
-  const ORB_SIZE_PCT = isTablet ? 0.18 : phoneOrbPct;
+  const ORB_SIZE_PCT = isTablet ? 0.26 : phoneOrbPct;
 
 // The portal is painted into the background video, which fills the whole root frame with a "cover" crop, so where
 // the portal lands on screen depends on the screen's shape. Anchor the orb and sigils to the portal's position in the
@@ -2077,15 +2085,10 @@ const videoOffsetX = (FRAME_W - HOME_VIDEO_W * coverScale) / 2;
 const videoOffsetY = (FRAME_H - HOME_VIDEO_H * coverScale) / 2;
 const videoToScreenY = (videoY: number) => videoOffsetY + videoY * coverScale;
 
-// Tablets keep their hand-tuned placement; phones follow the portal.
-const TABLET_BOX_H = SCREEN_H + insets.top + insets.bottom + verticalScale(12);
-const TABLET_GROUP_Y_ADJUST = verticalScale(Platform.OS === 'android' ? 40 : 15);
-const TABLET_ORB_CENTER_Y = -insets.top + TABLET_BOX_H * 0.461 + verticalScale(-90) - verticalScale(10) + TABLET_GROUP_Y_ADJUST;
-
 // Orb size follows the screen width; on very tall screens the video is height-fit and the portal grows, so the orb does too.
-const ORB_WIDTH = BG_BOX_W * ORB_SIZE_PCT * (isTablet ? 1 : coverScale / widthFitScale);
-const ORB_LEFT  = isTablet ? BG_BOX_LEFT + BG_BOX_W * 0.499 - ORB_WIDTH / 2 : videoOffsetX + PORTAL_VIDEO_X * coverScale - ORB_WIDTH / 2;
-const ORB_TOP   = (isTablet ? TABLET_ORB_CENTER_Y : videoToScreenY(PORTAL_VIDEO_Y)) - ORB_WIDTH / 2;
+const ORB_WIDTH = BG_BOX_W * ORB_SIZE_PCT * (coverScale / widthFitScale);
+const ORB_LEFT  = videoOffsetX + PORTAL_VIDEO_X * coverScale - ORB_WIDTH / 2;
+const ORB_TOP   = videoToScreenY(PORTAL_VIDEO_Y) - ORB_WIDTH / 2;
 
   const ORB_HIT_DIAMETER = Math.min(
     scale(isCompactPhone ? 135 : 150),
@@ -2100,7 +2103,7 @@ const ORB_TOP   = (isTablet ? TABLET_ORB_CENTER_Y : videoToScreenY(PORTAL_VIDEO_
   };
 
   // Sigils: placed symmetrically below the orb base, sized relative to bg width
-  const SIGIL_SIZE_PCT = isTablet ? 0.085 : 0.11; // slightly smaller on tablets
+  const SIGIL_SIZE_PCT = 0.11;
   const SIGIL_SIZE = BG_BOX_W * SIGIL_SIZE_PCT;
 
   // Horizontal centers (symmetry around orb center ~0.499)
@@ -2110,22 +2113,30 @@ const ORB_TOP   = (isTablet ? TABLET_ORB_CENTER_Y : videoToScreenY(PORTAL_VIDEO_
   // Convert centers to top-left for absolute positioning
   const SIGIL_LEFT_LEFT  = SIGIL_LEFT_CENTER_X  - SIGIL_SIZE / 2 - scale(15);
   const SIGIL_RIGHT_LEFT = SIGIL_RIGHT_CENTER_X - SIGIL_SIZE / 2 + scale(15);
-  const SIGIL_TOP = (isTablet ? SCREEN_H * 0.50 + TABLET_GROUP_Y_ADJUST : videoToScreenY(SIGIL_ROW_VIDEO_Y)) - SIGIL_SIZE / 2;
+  const SIGIL_TOP = videoToScreenY(SIGIL_ROW_VIDEO_Y) - SIGIL_SIZE / 2;
   const SIGIL_LEFT_TOP  = SIGIL_TOP;
   const SIGIL_RIGHT_TOP = SIGIL_TOP;
 
   // Guardians entry: a sigil set into the small engraved circle on the archway above the portal,
-  // the same size as the Journal and Aeris sigils. Anchored to the artwork in the video, so it tracks the portal.
+  // the same size as the Journal and Aeris sigils. Anchored to the artwork in the video on every device.
   const GUARDIAN_ENTRY_SIZE = SIGIL_SIZE;
-  const GUARDIAN_ENTRY_CENTER_Y = isTablet ? ORB_TOP + ORB_WIDTH / 2 - ORB_WIDTH * 0.888 : videoToScreenY(GUARDIAN_VIDEO_Y);
+  const GUARDIAN_ENTRY_CENTER_Y = videoToScreenY(GUARDIAN_VIDEO_Y);
   const GUARDIAN_ENTRY_LEFT = ORB_LEFT + ORB_WIDTH / 2 - GUARDIAN_ENTRY_SIZE / 2;
   const GUARDIAN_ENTRY_TOP = GUARDIAN_ENTRY_CENTER_Y - GUARDIAN_ENTRY_SIZE / 2;
 
-  // The cards above the orb (Induction, Tonight, Morning Return, experiment) share one slot. Whatever the screen
-  // height, the card is shrunk, if it must be, so it ends above the Guardians sigil instead of crowding it.
-  const TOP_CARD_TOP = insets.top + verticalScale(16);
-  const topCardRoom = GUARDIAN_ENTRY_TOP - verticalScale(8) - TOP_CARD_TOP;
-  const topCardScale = topCardHeight > 0 && topCardRoom > 0 ? Math.min(1, Math.max(0.7, topCardRoom / topCardHeight)) : 1;
+  // The Induction, Tonight, Morning Return and experiment cards share one slot. On phones it is above the
+  // Guardians sigil, and the card is shrunk, if it must be, to end there. Tablets crop the archway too high for
+  // that, so their slot is the open space under the Journal and Aeris sigils.
+  const TOP_CARD_TOP = isTablet ? SIGIL_TOP + SIGIL_SIZE + verticalScale(4) : insets.top + verticalScale(16);
+  const topCardRoom = isTablet ? 0 : GUARDIAN_ENTRY_TOP - verticalScale(8) - TOP_CARD_TOP;
+  // Short phones have too little room above the sigil for a card's description.
+  const compactTopCard = !isTablet && SCREEN_H < 700;
+  const topCardMaxScale = isTablet ? TABLET_CARD_MAX_SCALE : 1;
+  // Phones inset the card within the screen; the tablet column is already the card's width.
+  const topCardColumnStyle = isTablet
+    ? { alignSelf: 'center' as const, width: '100%' as const }
+    : { alignSelf: 'center' as const, width: '78%' as const, maxWidth: scale(380), paddingHorizontal: scale(6) };
+  const topCardScale = topCardHeight > 0 && topCardRoom > 0 ? Math.min(topCardMaxScale, Math.max(0.7, topCardRoom / topCardHeight)) : topCardMaxScale;
   const onTopCardLayout = (event: LayoutChangeEvent) => {
     const next = Math.round(event.nativeEvent.layout.height);
     if (Math.abs(next - topCardHeight) > 1) setTopCardHeight(next);
@@ -2133,8 +2144,9 @@ const ORB_TOP   = (isTablet ? TABLET_ORB_CENTER_Y : videoToScreenY(PORTAL_VIDEO_
   const topCardStyle = {
     position: 'absolute' as const,
     top: TOP_CARD_TOP,
-    left: 0,
-    right: 0,
+    // Phones: full width. Tablets: a phone-sized column, centred, then enlarged by the transform.
+    left: isTablet ? (SCREEN_W - TABLET_CARD_WIDTH) / 2 : 0,
+    right: isTablet ? (SCREEN_W - TABLET_CARD_WIDTH) / 2 : 0,
     zIndex: 80,
     elevation: 80,
     transform: [{ scale: topCardScale }],
@@ -2892,11 +2904,11 @@ const openInnerFlame = useCallback(async () => {
         accessibilityHint="Shows a short walkthrough of this screen"
         style={{
           position: 'absolute',
-          left: scale(12),
+          left: isTablet ? 16 * tabletUi : scale(12),
           top: insets.top + verticalScale(8),
-          width: scale(36),
-          height: scale(36),
-          borderRadius: scale(18),
+          width: isTablet ? 36 * tabletUi : scale(36),
+          height: isTablet ? 36 * tabletUi : scale(36),
+          borderRadius: isTablet ? 18 * tabletUi : scale(18),
           alignItems: 'center',
           justifyContent: 'center',
           backgroundColor: 'rgba(0,0,0,0.30)',
@@ -2910,7 +2922,7 @@ const openInnerFlame = useCallback(async () => {
         hitSlop={scale(12)}
         onPressIn={async () => { try { await Haptics.selectionAsync(); } catch {} }}
       >
-        <Text style={{ color: '#EDEAF6', fontSize: scale(18), lineHeight: scale(18) }}>?</Text>
+        <Text style={{ color: '#EDEAF6', fontSize: isTablet ? 18 * tabletUi : scale(18), lineHeight: isTablet ? 18 * tabletUi : scale(18) }}>?</Text>
       </Pressable>
       {/* Top-right Settings gear */}
       <Pressable
@@ -2920,11 +2932,11 @@ const openInnerFlame = useCallback(async () => {
         accessibilityHint={profileName ? 'Change how Inner refers to you' : 'Edit how Inner addresses you'}
         style={{
           position: 'absolute',
-          right: scale(12),
+          right: isTablet ? 16 * tabletUi : scale(12),
           top: insets.top + verticalScale(8),
-          width: scale(36),
-          height: scale(36),
-          borderRadius: scale(18),
+          width: isTablet ? 36 * tabletUi : scale(36),
+          height: isTablet ? 36 * tabletUi : scale(36),
+          borderRadius: isTablet ? 18 * tabletUi : scale(18),
           alignItems: 'center',
           justifyContent: 'center',
           backgroundColor: 'rgba(0,0,0,0.30)',
@@ -2938,7 +2950,7 @@ const openInnerFlame = useCallback(async () => {
         hitSlop={scale(12)}
         onPressIn={async () => { try { await Haptics.selectionAsync(); } catch {} }}
       >
-        <Text style={{ color: '#EDEAF6', fontSize: scale(18), lineHeight: scale(18) }}>⚙︎</Text>
+        <Text style={{ color: '#EDEAF6', fontSize: isTablet ? 18 * tabletUi : scale(18), lineHeight: isTablet ? 18 * tabletUi : scale(18) }}>⚙︎</Text>
       </Pressable>
       
       {/* Threshold Moment overlay */}
@@ -3142,14 +3154,7 @@ const openInnerFlame = useCallback(async () => {
           onLayout={onTopCardLayout}
           style={topCardStyle}
         >
-          <View
-            style={{
-              alignSelf: 'center',
-              width: '78%',
-              maxWidth: scale(380),
-              paddingHorizontal: scale(6),
-            }}
-          >
+          <View style={topCardColumnStyle}>
             <MorningReturnCard
               visible
               onOpen={morningReturnContinuation.open}
@@ -3163,8 +3168,9 @@ const openInnerFlame = useCallback(async () => {
           onLayout={onTopCardLayout}
           style={topCardStyle}
         >
-          <View style={{ alignSelf: 'center', width: '78%', maxWidth: scale(380), paddingHorizontal: scale(6) }}>
+          <View style={topCardColumnStyle}>
             <ActiveExperimentHomeCard
+              compact={compactTopCard}
               view={experimentView}
               onOpen={() => { void handlePracticeExperiment(); }}
               onDismiss={() => { void handleDismissExperiment(); }}
@@ -3177,8 +3183,9 @@ const openInnerFlame = useCallback(async () => {
           onLayout={onTopCardLayout}
           style={topCardStyle}
         >
-          <View style={{ alignSelf: 'center', width: '78%', maxWidth: scale(380), paddingHorizontal: scale(6) }}>
+          <View style={topCardColumnStyle}>
             <TonightRecommendationCard
+              compact={compactTopCard}
               recommendation={tonightRecommendation}
               onOpen={() => { void handleTonightRecommendation(); }}
               onDismiss={() => { void handleDismissRecommendation(); }}
@@ -3191,8 +3198,9 @@ const openInnerFlame = useCallback(async () => {
           onLayout={onTopCardLayout}
           style={topCardStyle}
         >
-          <View style={{ alignSelf: 'center', width: '78%', maxWidth: scale(380), paddingHorizontal: scale(6) }}>
+          <View style={topCardColumnStyle}>
             <InductionCard
+              compact={compactTopCard}
               onBegin={() => { void handleListenInduction('card'); }}
               onDismiss={() => { void handleDismissInduction(); }}
             />
@@ -3312,6 +3320,7 @@ const openInnerFlame = useCallback(async () => {
             top: GUARDIAN_ENTRY_TOP,
             width: ORB_WIDTH,
             height: ORB_TOP + ORB_WIDTH - GUARDIAN_ENTRY_TOP,
+            pointerEvents: 'none',
           }}
         >
           <View pointerEvents="none" style={{ width: ORB_WIDTH, height: ORB_TOP + ORB_WIDTH - GUARDIAN_ENTRY_TOP }} />
@@ -3430,35 +3439,38 @@ const openInnerFlame = useCallback(async () => {
             fading it in and out for Quick Calm re-parents its children, which can leave the orb unable to take touches. */}
         <View collapsable={false} style={{ ...StyleSheet.absoluteFillObject, opacity: quickCalmVisible ? 0 : 1 }} pointerEvents="box-none">
         {/* Left Sigil Halo — Lavender (soft PNG radial) */}
-        <Animated.Image
-          source={HALO_LAVENDER}
-          resizeMode="contain"
-          style={{
-            position: 'absolute',
-            left: SIGIL_LEFT_LEFT - GLOW_PAD * 2,
-            top: SIGIL_LEFT_TOP - GLOW_PAD * 2,
-            width: SIGIL_SIZE + GLOW_PAD * 4,
-            height: SIGIL_SIZE + GLOW_PAD * 4,
-            opacity: sigilColorOpacityL,
-            transform: [{ scale: sigilScaleL }],
-            zIndex: 55,
-          }}
-        />
-        {/* Left Sigil Diffusion — soft white */}
-        <Animated.Image
-          source={HALO_DIFFUSE}
-          resizeMode="contain"
-          style={{
-            position: 'absolute',
-            left: SIGIL_LEFT_LEFT - GLOW_PAD * 1.4,
-            top: SIGIL_LEFT_TOP - GLOW_PAD * 1.4,
-            width: SIGIL_SIZE + GLOW_PAD * 2.8,
-            height: SIGIL_SIZE + GLOW_PAD * 2.8,
-            opacity: sigilDiffuseOpacityL,
-            transform: [{ scale: sigilScaleL }],
-            zIndex: 55.5,
-          }}
-        />
+        {/* Glow art is wider than its sigil; it must not take touches from the card below. */}
+        <View pointerEvents="none" style={StyleSheet.absoluteFill}>
+          <Animated.Image
+            source={HALO_LAVENDER}
+            resizeMode="contain"
+            style={{
+              position: 'absolute',
+              left: SIGIL_LEFT_LEFT - GLOW_PAD * 2,
+              top: SIGIL_LEFT_TOP - GLOW_PAD * 2,
+              width: SIGIL_SIZE + GLOW_PAD * 4,
+              height: SIGIL_SIZE + GLOW_PAD * 4,
+              opacity: sigilColorOpacityL,
+              transform: [{ scale: sigilScaleL }],
+              zIndex: 55,
+            }}
+          />
+          {/* Left Sigil Diffusion — soft white */}
+          <Animated.Image
+            source={HALO_DIFFUSE}
+            resizeMode="contain"
+            style={{
+              position: 'absolute',
+              left: SIGIL_LEFT_LEFT - GLOW_PAD * 1.4,
+              top: SIGIL_LEFT_TOP - GLOW_PAD * 1.4,
+              width: SIGIL_SIZE + GLOW_PAD * 2.8,
+              height: SIGIL_SIZE + GLOW_PAD * 2.8,
+              opacity: sigilDiffuseOpacityL,
+              transform: [{ scale: sigilScaleL }],
+              zIndex: 55.5,
+            }}
+          />
+        </View>
         {/* Left Sigil — Journal / Reflections */}
         <Animated.View
           style={{
@@ -3512,35 +3524,38 @@ const openInnerFlame = useCallback(async () => {
         </Animated.View>
 
         {/* Right Sigil Halo — Gold (soft PNG radial) */}
-        <Animated.Image
-          source={HALO_GOLD}
-          resizeMode="contain"
-          style={{
-            position: 'absolute',
-            left: SIGIL_RIGHT_LEFT - GLOW_PAD * 2,
-            top: SIGIL_RIGHT_TOP - GLOW_PAD * 2,
-            width: SIGIL_SIZE + GLOW_PAD * 4,
-            height: SIGIL_SIZE + GLOW_PAD * 4,
-            opacity: sigilColorOpacityR,
-            transform: [{ scale: sigilScaleR }],
-            zIndex: 55,
-          }}
-        />
-        {/* Right Sigil Diffusion — soft white */}
-        <Animated.Image
-          source={HALO_DIFFUSE}
-          resizeMode="contain"
-          style={{
-            position: 'absolute',
-            left: SIGIL_RIGHT_LEFT - GLOW_PAD * 1.4,
-            top: SIGIL_RIGHT_TOP - GLOW_PAD * 1.4,
-            width: SIGIL_SIZE + GLOW_PAD * 2.8,
-            height: SIGIL_SIZE + GLOW_PAD * 2.8,
-            opacity: sigilDiffuseOpacityR,
-            transform: [{ scale: sigilScaleR }],
-            zIndex: 55.5,
-          }}
-        />
+        {/* Glow art is wider than its sigil; it must not take touches from the card below. */}
+        <View pointerEvents="none" style={StyleSheet.absoluteFill}>
+          <Animated.Image
+            source={HALO_GOLD}
+            resizeMode="contain"
+            style={{
+              position: 'absolute',
+              left: SIGIL_RIGHT_LEFT - GLOW_PAD * 2,
+              top: SIGIL_RIGHT_TOP - GLOW_PAD * 2,
+              width: SIGIL_SIZE + GLOW_PAD * 4,
+              height: SIGIL_SIZE + GLOW_PAD * 4,
+              opacity: sigilColorOpacityR,
+              transform: [{ scale: sigilScaleR }],
+              zIndex: 55,
+            }}
+          />
+          {/* Right Sigil Diffusion — soft white */}
+          <Animated.Image
+            source={HALO_DIFFUSE}
+            resizeMode="contain"
+            style={{
+              position: 'absolute',
+              left: SIGIL_RIGHT_LEFT - GLOW_PAD * 1.4,
+              top: SIGIL_RIGHT_TOP - GLOW_PAD * 1.4,
+              width: SIGIL_SIZE + GLOW_PAD * 2.8,
+              height: SIGIL_SIZE + GLOW_PAD * 2.8,
+              opacity: sigilDiffuseOpacityR,
+              transform: [{ scale: sigilScaleR }],
+              zIndex: 55.5,
+            }}
+          />
+        </View>
         {/* Right Sigil — Community / Resonance */}
         <Animated.View
           style={{
@@ -3617,16 +3632,17 @@ const openInnerFlame = useCallback(async () => {
         {/* Guardians entry — opens the Guardian Hall directly; the orb gesture remains as the immersive way in. */}
         <Pressable
           onPress={handleGuardianEntryPress}
-          hitSlop={6}
+          hitSlop={{ top: 0, left: 8, right: 8, bottom: 8 }}
           accessibilityRole="button"
           accessibilityLabel="Guardians"
           accessibilityHint="Opens the Guardian Hall"
           style={({ pressed }) => ({
             position: 'absolute',
             left: GUARDIAN_ENTRY_LEFT,
-            top: GUARDIAN_ENTRY_TOP,
+            // The touch box starts just above the visible ring, so it cannot take a tap meant for the card's buttons.
+            top: GUARDIAN_ENTRY_TOP + GUARDIAN_ENTRY_SIZE * 0.2,
             width: GUARDIAN_ENTRY_SIZE,
-            height: GUARDIAN_ENTRY_SIZE,
+            height: GUARDIAN_ENTRY_SIZE * 0.8,
             opacity: pressed ? 0.4 : 0.6,
             zIndex: 56,
             elevation: 56,
@@ -3635,7 +3651,7 @@ const openInnerFlame = useCallback(async () => {
           <Image
             source={GUARDIAN_ENTRY_SIGIL}
             resizeMode="contain"
-            style={{ width: '100%', height: '100%' }}
+            style={{ width: GUARDIAN_ENTRY_SIZE, height: GUARDIAN_ENTRY_SIZE, marginTop: -GUARDIAN_ENTRY_SIZE * 0.2 }}
           />
         </Pressable>
         </View>{/* end sigil visibility gate */}
@@ -3672,6 +3688,7 @@ const openInnerFlame = useCallback(async () => {
                 fontSize: scale(15),
                 lineHeight: Math.round(scale(22)),
               },
+              isTablet && { fontSize: 16 * tabletUi, lineHeight: 22 * tabletUi },
             ]}
           >
             {profileName
@@ -3766,6 +3783,7 @@ const openInnerFlame = useCallback(async () => {
                     fontSize: scale(16),
                     lineHeight: Math.round(scale(23)),
                   },
+                  isTablet && { fontSize: 18 * tabletUi, lineHeight: 24 * tabletUi },
                 ]}
               >
                 {' '}
@@ -3816,15 +3834,15 @@ const openInnerFlame = useCallback(async () => {
         {/* Spotlight targets for left/right nav labels */}
         <AttachStep
           index={3}
-          style={{ position: 'absolute', left: 0, top: '53%', width: 60, height: 200 }}
+          style={{ position: 'absolute', left: 0, top: '53%', width: 60 * plaqueUi, height: 200 * plaqueUi }}
         >
-          <View pointerEvents="none" style={{ width: 60, height: 210 }} />
+          <View pointerEvents="none" style={{ width: 60 * plaqueUi, height: 210 * plaqueUi }} />
         </AttachStep>
         <AttachStep
           index={4}
-          style={{ position: 'absolute', right: 0, top: '53%', width: 60, height: 200 }}
+          style={{ position: 'absolute', right: 0, top: '53%', width: 60 * plaqueUi, height: 200 * plaqueUi }}
         >
-          <View pointerEvents="none" style={{ width: 20, height: 130 }} />
+          <View pointerEvents="none" style={{ width: 20 * tabletUi, height: 130 * tabletUi }} />
         </AttachStep>
 
         {/* Left  The Garden */}
@@ -3837,7 +3855,7 @@ const openInnerFlame = useCallback(async () => {
         >
           <Image
             source={require('../assets/images/garden_nav.png')}
-            style={{ width: 60, height: 240 }}
+            style={{ width: 60 * plaqueUi, height: 240 * plaqueUi }}
             resizeMode="contain"
           />
         </TouchableOpacity>
@@ -3852,7 +3870,7 @@ const openInnerFlame = useCallback(async () => {
         >
           <Image
             source={require('../assets/images/chambers_nav.png')}
-            style={{ width: 60, height: 240 }}
+            style={{ width: 60 * plaqueUi, height: 240 * plaqueUi }}
             resizeMode="contain"
           />
         </TouchableOpacity>
@@ -3860,7 +3878,7 @@ const openInnerFlame = useCallback(async () => {
         {/* Bottom: The Archives */}
         <AttachStep
           index={7}
-          style={{ position: 'absolute', bottom: 0, alignSelf: 'center', width: '50%', elevation: 101 }}
+          style={{ position: 'absolute', bottom: 0, alignSelf: 'center', width: isTablet ? 200 * tabletUi : '50%', elevation: 101 }}
         >
           <Pressable
             onPress={goToLearnHub}

@@ -10,6 +10,8 @@ Add user-visible improvements here as they land.
 
 ### Detailed product log
 
+- The opening screen's orb and wordmark now sit in the same place on the artwork across phones and tablets. On smaller phones, tapping the middle of the orb works; before, the wordmark's invisible box caught the touch.
+- On iPads and Android tablets, Home now matches the phone layout: a larger orb centred in the portal, and the top card, side plaques, Archives and My Journey sized together. On wide screens the "Set your path" title is no longer cut off. The Guardians sigil now sits on the engraved circle above the portal on tablets too, with the top card below the Journal and Aeris sigils. On short phones the cards above the portal are more compact, so they no longer overlap the sigil.
 - Home has a Guardians sigil set into the engraved circle on the archway above the portal, the same size as the Journal and Aeris sigils and softened to blend with the stone. Tapping it opens the Guardian Hall directly; the orb gesture is no longer the only way in. Screen readers announce it as "Guardians".
 - Revealing the Guardian orb is easier: a short upward drag that starts on the orb works at any speed, instead of only a quick flick. Quick flicks still work, and an upward flick elsewhere still opens the Learn Hub. The same drag downward on the Guardian orb returns to the regular orb.
 - The Home tour teaches the easier drag and points out the Guardians sigil.

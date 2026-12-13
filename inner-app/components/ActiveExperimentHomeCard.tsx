@@ -6,9 +6,11 @@ type Props = {
   view: PracticeExperimentView;
   onOpen: () => void;
   onDismiss: () => void;
+  /** Leaves out the description, for screens with little room above the portal. */
+  compact?: boolean;
 };
 
-export default function ActiveExperimentHomeCard({ view, onOpen, onDismiss }: Props) {
+export default function ActiveExperimentHomeCard({ view, onOpen, onDismiss, compact = false }: Props) {
   const next = view.nextCondition;
   if (!next) return null;
 
@@ -22,7 +24,7 @@ export default function ActiveExperimentHomeCard({ view, onOpen, onDismiss }: Pr
       >
         <Text style={styles.eyebrow}>PERSONAL EXPERIMENT · {view.completedNights}/{view.targetNights}</Text>
         <Text style={styles.title}>Night {next.nightNumber} · {next.label}</Text>
-        <Text style={styles.reason}>{view.experiment.question}</Text>
+        {!compact && <Text style={styles.reason}>{view.experiment.question}</Text>}
         <Text style={styles.action}>SHAPE {next.label.toLocaleUpperCase()} NIGHT</Text>
       </Pressable>
       <Pressable

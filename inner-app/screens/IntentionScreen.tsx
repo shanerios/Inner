@@ -117,6 +117,8 @@ export default function IntentionScreen() {
         title: {
           ...Typography.title,
           fontSize: scale(24),
+          // Typography.title's fixed line height would cut the top off the letters on wide screens.
+          lineHeight: Math.round(scale(24) * 1.3),
           color: 'white',
           marginBottom: verticalScale(10),
         },

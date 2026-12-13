@@ -6,9 +6,11 @@ type Props = {
   recommendation: TonightRecommendation;
   onOpen: () => void;
   onDismiss: () => void;
+  /** Leaves out the description, for screens with little room above the portal. */
+  compact?: boolean;
 };
 
-export default function TonightRecommendationCard({ recommendation, onOpen, onDismiss }: Props) {
+export default function TonightRecommendationCard({ recommendation, onOpen, onDismiss, compact = false }: Props) {
   return (
     <View style={styles.wrap}>
       <Pressable
@@ -19,7 +21,7 @@ export default function TonightRecommendationCard({ recommendation, onOpen, onDi
       >
         <Text style={styles.eyebrow}>INNER REMEMBERS</Text>
         <Text style={styles.title}>{recommendation.title}</Text>
-        <Text style={styles.reason}>{recommendation.reason}</Text>
+        {!compact && <Text style={styles.reason}>{recommendation.reason}</Text>}
         <Text style={styles.action}>{recommendation.actionLabel}</Text>
       </Pressable>
       <Pressable

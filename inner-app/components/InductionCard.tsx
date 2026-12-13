@@ -4,13 +4,15 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 type Props = {
   onBegin: () => void;
   onDismiss: () => void;
+  /** Leaves out the description, for screens with little room above the portal. */
+  compact?: boolean;
 };
 
 /**
  * The Induction, kept at the top of Home for someone who has not yet heard it. It never starts anything itself:
  * audio begins only when the person chooses to.
  */
-export default function InductionCard({ onBegin, onDismiss }: Props) {
+export default function InductionCard({ onBegin, onDismiss, compact = false }: Props) {
   return (
     <View style={styles.wrap}>
       <Pressable
@@ -21,7 +23,9 @@ export default function InductionCard({ onBegin, onDismiss }: Props) {
       >
         <Text style={styles.eyebrow}>START HERE</Text>
         <Text style={styles.title}>The Induction</Text>
-        <Text style={styles.reason}>Six minutes of sound that shows what Inner is about. Best with headphones.</Text>
+        {!compact && (
+          <Text style={styles.reason}>Six minutes of sound that shows what Inner is about. Best with headphones.</Text>
+        )}
         <Text style={styles.action}>LISTEN · 6 MIN</Text>
       </Pressable>
       <Pressable

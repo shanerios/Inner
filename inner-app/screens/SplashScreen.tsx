@@ -14,6 +14,7 @@ import { getOrCreateAnalyticsUserId } from '../core/analyticsIdentity';
 import { usePostHog } from 'posthog-react-native';
 import { isIntentionRecheckDue } from '../core/session';
 import { trackOnboardingStarted } from '../core/onboardingAnalytics';
+import { getSplashLayout, SPLASH_ORB_REST_SCALE } from '../core/splashLayout';
 
 const Body = _Body ?? ({
   regular: { ...Typography.body },
@@ -32,18 +33,13 @@ const TWO_HOURS_MS = 2 * 60 * 60 * 1000;
 const TWELVE_HOURS_MS = 12 * 60 * 60 * 1000;
 
 const { width: SCREEN_W, height: SCREEN_H } = Dimensions.get('window');
-// Scale needed to cover the full screen from the orb's center position.
-// Uses screen diagonal so it works on any device size.
-const ORB_SIZE = Math.round(SCREEN_W * 0.38); // ~38% of screen width, scales across all devices
-const ORB_EFFECTIVE_RADIUS = (ORB_SIZE / 2) * 1.15;
-const ENGULF_SCALE = Math.ceil(
-  Math.sqrt(SCREEN_W ** 2 + SCREEN_H ** 2) / ORB_EFFECTIVE_RADIUS
-) + 1;
-
-if (__DEV__) console.log('[Engulf] ENGULF_SCALE:', ENGULF_SCALE, 'ORB_EFFECTIVE_RADIUS:', ORB_EFFECTIVE_RADIUS);
-
 export default function SplashScreen() {
   const [viewport, setViewport] = useState({ width: SCREEN_W, height: SCREEN_H });
+  const layout = getSplashLayout(viewport.width, viewport.height);
+  // Scale needed for the orb to cover the full screen; the diagonal works on any device size.
+  const engulfScale = Math.ceil(
+    Math.hypot(viewport.width, viewport.height) / ((layout.orbSize / 2) * SPLASH_ORB_REST_SCALE)
+  ) + 1;
   const navigation = useNavigation();
   const posthog = usePostHog();
   const titleOpacity = useRef(new Animated.Value(0)).current;
@@ -419,7 +415,7 @@ export default function SplashScreen() {
     }
     Animated.parallel([
       Animated.timing(orbScale, {
-        toValue: ENGULF_SCALE,
+        toValue: engulfScale,
         duration: 1400,
         useNativeDriver: true
       }),
@@ -543,24 +539,24 @@ export default function SplashScreen() {
         style={[
           styles.orbPressable,
           {
-            left: viewport.width / 2 - ORB_SIZE / 2 + 5,
-            top: viewport.height * 0.37 - ORB_SIZE / 2,
+            left: layout.orbLeft,
+            top: layout.orbTop,
           },
           { pointerEvents: showVideo ? 'none' : 'auto' } as any,
         ]}
       >
         <Animated.View
           style={{
-            width: ORB_SIZE,
-            height: ORB_SIZE,
+            width: layout.orbSize,
+            height: layout.orbSize,
             opacity: orbOpacity,
             // Only scale here — no translate — so the expand originates from this fixed screen position
-            transform: [{ scale: Animated.multiply(orbScale, 1.15) }],
+            transform: [{ scale: Animated.multiply(orbScale, SPLASH_ORB_REST_SCALE) }],
           }}
         >
           <Image
             source={orbSource}
-            style={{ width: '100%', height: '100%', borderRadius: ORB_SIZE / 2, opacity: 1 }}
+            style={{ width: '100%', height: '100%', borderRadius: layout.orbSize / 2, opacity: 1 }}
             resizeMode="contain"
             onError={(e) => {
               if (__DEV__) console.warn('[SplashScreen] Orb image failed to load', e?.nativeEvent);
@@ -571,15 +567,15 @@ export default function SplashScreen() {
         </Animated.View>
       </Pressable>
 
-      {/* Wordmark — absolutely positioned, independent of everything */}
-      <Animated.View style={[styles.wordmarkWrapper, { bottom: viewport.height * 0.44, opacity: titleOpacity }]}>
-        <View style={{ width: 650, height: 160 }}>
+      {/* Wordmark — placed on the artwork. It overlaps the orb's box, so it must not take touches. */}
+      <Animated.View pointerEvents="none" style={[styles.wordmarkWrapper, { top: layout.wordmarkTop, opacity: titleOpacity }]}>
+        <View style={{ width: 650, height: layout.wordmarkHeight }}>
           <WordmarkSvg width="100%" height="100%" preserveAspectRatio="xMidYMid meet" />
         </View>
       </Animated.View>
 
       {/* Tagline — absolutely positioned, independent of wordmark and orb */}
-      <Animated.View style={[styles.taglineWrapper, { bottom: viewport.height * 0.22, opacity: titleOpacity }]}>
+      <Animated.View pointerEvents="none" style={[styles.taglineWrapper, { bottom: viewport.height * 0.22, opacity: titleOpacity }]}>
         <Animated.Text
           style={{
             ...Typography.body,
