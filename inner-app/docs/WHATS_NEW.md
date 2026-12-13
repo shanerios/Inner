@@ -4,14 +4,32 @@ This is the working release-notes ledger for Inner. Add user-visible improvement
 
 ## Unreleased
 
-Current production baseline: Inner 3.5 · iOS build 2088 · Android version code 72
+Current production baseline: Inner 3.6 · Android version code 73 live · iOS build 2089 in App Store review
 
 Add user-visible improvements here as they land.
+
+## Inner 3.6.1 — iOS build 2090 · Android version code 74 · not yet released
 
 ### Detailed product log
 
 - The opening screen's orb and wordmark now sit in the same place on the artwork across phones and tablets. On smaller phones, tapping the middle of the orb works; before, the wordmark's invisible box caught the touch.
 - On iPads and Android tablets, Home now matches the phone layout: a larger orb centred in the portal, and the top card, side plaques, Archives and My Journey sized together. On wide screens the "Set your path" title is no longer cut off. The Guardians sigil now sits on the engraved circle above the portal on tablets too, with the top card below the Journal and Aeris sigils. On short phones the cards above the portal are more compact, so they no longer overlap the sigil.
+
+Checked on eight simulator and emulator sizes, then by touch on a Pixel 8 Pro and an iPhone 12 Pro (Inner Lab builds).
+
+### Store release notes (both stores)
+
+```
+What's new in 3.6.1
+• Home and the opening screen now line up properly across phones and tablets.
+• Fixed taps near the orb, sigils and cards that could be missed or open the wrong thing.
+• The "Set your path" title is no longer cut off on wide screens.
+```
+
+## Inner 3.6 — iOS build 2089 · Android version code 73
+
+### Detailed product log
+
 - Home has a Guardians sigil set into the engraved circle on the archway above the portal, the same size as the Journal and Aeris sigils and softened to blend with the stone. Tapping it opens the Guardian Hall directly; the orb gesture is no longer the only way in. Screen readers announce it as "Guardians".
 - Revealing the Guardian orb is easier: a short upward drag that starts on the orb works at any speed, instead of only a quick flick. Quick flicks still work, and an upward flick elsewhere still opens the Learn Hub. The same drag downward on the Guardian orb returns to the regular orb.
 - The Home tour teaches the easier drag and points out the Guardians sigil.
@@ -189,7 +207,6 @@ What's new in Inner 3.4
 - Factory journeys, Dream Log, Morning Return, and essential playback controls stay free.
 - Access is checked before a new session starts. An active session is never interrupted, and a session that is resumed is not blocked by a membership check.
 - If membership cannot be verified, Inner says so and offers to retry. It does not treat you as a non-member.
-
 
 #### Dream Log: original recollections and dated reflections
 
