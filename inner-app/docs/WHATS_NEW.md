@@ -8,14 +8,14 @@ Current production baseline: Inner 3.6 · Android version code 73 live · iOS bu
 
 Add user-visible improvements here as they land.
 
-- On iPad mini, Home now uses the tablet layout: the top card sits below the Journal and Aeris sigils, where it no longer covers "Not now", and the Garden and Chambers plaques are larger.
-
-## Inner 3.6.1 — iOS build 2090 · Android version code 74 · not yet released
+## Inner 3.6.1 — iOS build 2091 · Android version code 74
 
 ### Detailed product log
 
 - The opening screen's orb and wordmark now sit in the same place on the artwork across phones and tablets. On smaller phones, tapping the middle of the orb works; before, the wordmark's invisible box caught the touch.
 - On iPads and Android tablets, Home now matches the phone layout: a larger orb centred in the portal, and the top card, side plaques, Archives and My Journey sized together. On wide screens the "Set your path" title is no longer cut off. The Guardians sigil now sits on the engraved circle above the portal on tablets too, with the top card below the Journal and Aeris sigils. On short phones the cards above the portal are more compact, so they no longer overlap the sigil.
+
+- On iPad mini (iOS build 2091 only), Home now uses the tablet layout: the top card sits below the Journal and Aeris sigils, where it no longer covers "Not now", and the Garden and Chambers plaques are larger.
 
 Checked on eight simulator and emulator sizes, then by touch on a Pixel 8 Pro and an iPhone 12 Pro (Inner Lab builds).
 
