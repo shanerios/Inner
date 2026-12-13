@@ -284,7 +284,8 @@ export default function HomeScreen({ navigation, route }: any) {
   const ORB_HIT_OFFSET_X = 0; // tweak to nudge hit-area horizontally
   const ORB_HIT_OFFSET_Y = verticalScale(-30); // tweak to nudge hit-area vertically
   // Treat iPads and Android tablets differently. Width and aspect ratio keep this platform-agnostic.
-  const isTablet = SCREEN_W >= 768 && SCREEN_H / SCREEN_W < 1.9;
+  // 700 rather than 768 so iPad mini (744 wide) gets the tablet layout: its screen is too squat for the phone one.
+  const isTablet = SCREEN_W >= 700 && SCREEN_H / SCREEN_W < 1.9;
   // Tablets draw every interface item at its phone size multiplied by this one factor, so their proportions match.
   const tabletUi = isTablet ? Math.min(1.5, Math.max(1.25, SCREEN_H / 852)) : 1;
   // The Garden and Chambers plaques take the same share of the width as on a 393 pt phone.

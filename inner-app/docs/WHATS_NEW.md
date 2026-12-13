@@ -8,6 +8,8 @@ Current production baseline: Inner 3.6 · Android version code 73 live · iOS bu
 
 Add user-visible improvements here as they land.
 
+- On iPad mini, Home now uses the tablet layout: the top card sits below the Journal and Aeris sigils, where it no longer covers "Not now", and the Garden and Chambers plaques are larger.
+
 ## Inner 3.6.1 — iOS build 2090 · Android version code 74 · not yet released
 
 ### Detailed product log
