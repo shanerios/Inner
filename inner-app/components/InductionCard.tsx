@@ -9,7 +9,7 @@ type Props = {
 };
 
 /**
- * The Induction, kept at the top of Home for someone who has not yet heard it. It never starts anything itself:
+ * The Induction, offered at the top of Home to someone who has not yet answered. It never starts anything itself:
  * audio begins only when the person chooses to.
  */
 export default function InductionCard({ onBegin, onDismiss, compact = false }: Props) {

@@ -15,7 +15,7 @@ type Props = {
 
 /**
  * The first welcome: a dark veil over Home, the orb in its place, and an offer of The Induction. It never starts
- * audio itself; Listen is a choice, and Skip leaves the Induction waiting as a card on Home.
+ * audio itself; Listen is a choice, and Skip ends the offer.
  */
 export default function InductionWelcome({ orbSource, orbLeft, orbTop, orbSize, topInset, bottomInset, onListen, onSkip }: Props) {
   const fade = useRef(new Animated.Value(0)).current;

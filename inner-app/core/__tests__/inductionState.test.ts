@@ -37,22 +37,8 @@ describe('The Induction on Home', () => {
       expect(inductionHoldsTour(state('none'), false)).toBe(false);
     });
 
-    it('leaves the Induction waiting as a card after the welcome is skipped, and lets the tour run', () => {
-      for (const tourUnseen of [true, false]) {
-        expect(inductionOffer(state('skipped'), tourUnseen)).toBe('quiet');
-        expect(inductionHoldsTour(state('skipped'), tourUnseen)).toBe(false);
-      }
-    });
-
-    it('lets the tour run once they have begun, leaving the card until they finish it', () => {
-      for (const tourUnseen of [true, false]) {
-        expect(inductionOffer(state('started'), tourUnseen)).toBe('quiet');
-        expect(inductionHoldsTour(state('started'), tourUnseen)).toBe(false);
-      }
-    });
-
-    it('offers nothing once it is finished or let go, and the tour is free', () => {
-      for (const status of ['completed', 'dismissed'] as const) {
+    it('offers nothing once it is skipped, begun, let go or finished, and the tour is free', () => {
+      for (const status of ['skipped', 'started', 'dismissed', 'completed'] as const) {
         for (const tourUnseen of [true, false]) {
           expect(inductionOffer(state(status), tourUnseen)).toBe('none');
           expect(inductionHoldsTour(state(status), tourUnseen)).toBe(false);

@@ -967,8 +967,8 @@ const loop = Animated.loop(
   }, []);
 
   // --- The Induction: offered on Home, ahead of the tour ---
-  // Someone new meets a welcome over their first Home and the tour waits for their answer; skipping it leaves the Induction
-  // as a card at the top of Home. Someone who has been using Inner gets the card.
+  // Someone new meets a welcome over their first Home and the tour waits for their answer; skipping it ends the
+  // offer. Someone who has been using Inner gets the card.
   const [inductionState, setInductionState] = React.useState<InductionState>(EMPTY_INDUCTION_STATE);
   const [inductionLoaded, setInductionLoaded] = React.useState(false);
   useFocusEffect(useCallback(() => {
@@ -1365,7 +1365,7 @@ const loop = Animated.loop(
     }
   }, [inductionState.entry, navigation, tourRunning]);
 
-  // Skipping the welcome leaves the Induction waiting as a card at the top of Home, and lets the tour begin.
+  // Skipping the welcome ends the offer and lets the tour begin. The Induction stays in Lucid Journeys.
   const handleSkipInduction = useCallback(async () => {
     try { await Haptics.selectionAsync(); } catch {}
     trackInductionSkipped(inductionState.entry ?? 'new');

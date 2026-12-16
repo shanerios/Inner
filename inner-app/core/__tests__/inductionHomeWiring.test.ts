@@ -46,7 +46,7 @@ describe('The Induction welcomes a new visitor on Home and answers the tour', ()
     expect(welcome).toContain('>Skip<');
   });
 
-  it('skipping leaves the Induction as a card at the top of Home, which steps aside for the tour', () => {
+  it('records a skip, and the card steps aside for the tour', () => {
     expect(home).toContain("setInductionState(await advanceInductionStatus('skipped'));");
     expect(home).toContain("const inductionCardVisible = inductionVisibleOffer === 'quiet' && !tourRunning;");
     expect(home).toContain(') : inductionCardVisible ? (');

@@ -8,7 +8,7 @@ export const INDUCTION_STATE_KEY = 'inner.induction.v1';
 
 /**
  * Ordered by how far along: a later status is never replaced by an earlier one.
- * - skipped: they saw the welcome and chose to skip it; it waits for them as a card on Home;
+ * - skipped: they saw the welcome and chose to skip it;
  * - started: audio began;
  * - dismissed: they let the card go;
  * - completed: they heard it to the end.
@@ -72,16 +72,14 @@ export async function recordInductionEntry(entry: InductionEntry): Promise<Induc
 export type InductionOffer = 'welcome' | 'quiet' | 'none';
 
 /**
- * What Home shows:
- * - someone new, who has not yet had the tour and has not answered, gets the welcome over Home, and the tour waits;
- * - someone who has been using Inner, or who skipped the welcome, or who began and left early, gets a quiet card
- *   at the top of Home until they finish it or let it go;
- * - once finished or let go, nothing.
+ * What Home shows. The offer is made only until it is answered:
+ * - someone new, who has not yet had the tour, gets the welcome over Home, and the tour waits;
+ * - someone who has been using Inner gets a quiet card at the top of Home;
+ * - once skipped, begun, let go or finished, nothing. It stays available in Lucid Journeys.
  */
 export function inductionOffer(state: InductionState, tourUnseen: boolean): InductionOffer {
-  if (state.status === 'completed' || state.status === 'dismissed') return 'none';
-  if (state.status === 'none' && tourUnseen) return 'welcome';
-  return 'quiet';
+  if (state.status !== 'none') return 'none';
+  return tourUnseen ? 'welcome' : 'quiet';
 }
 
 /** The spotlight tour only starts once the welcome has been answered. */
