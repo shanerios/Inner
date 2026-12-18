@@ -102,6 +102,21 @@ export type ProceduralAudioConfig = {
   binauralBreathOutSeconds: number;
   /** How much each breath differs from the last: 0 = exactly the same, 0.15 = each up to 15% longer or shorter. */
   binauralBreathVariation: number;
+  /**
+   * Turns the binaural pair into a stack: 0 = the single pair at binauralCarrierHz (every world but Mirror); 1 = three pairs
+   * at 1, 1.25 and 1.5 times the carrier (4:5:6), all with the same beat. Between, the upper two fade in. The stack is
+   * level-matched to the single pair, so changing it changes the colour of the layer and not its loudness.
+   *
+   * The four stack fields are optional and left out when 0, so every other world's timeline serialises exactly as it did
+   * before; the native engines read a missing field as 0.
+   */
+  binauralStack?: number;
+  /** A second stack, fading in as the first fades out: its carrier (0 = none; the others are 100 to 500 Hz). */
+  binauralArrivalCarrierHz?: number;
+  /** The second stack's own beat in Hz (0 = the same beat as the first). */
+  binauralArrivalDeltaHz?: number;
+  /** 0 = only the first stack sounds, 1 = only the second; between, a linear crossfade over the stage transition. */
+  binauralArrivalMix?: number;
   /** Adds quiet upper harmonics that imply a lower environmental fundamental. */
   harmonicTranslation: number;
   templeGain: number;

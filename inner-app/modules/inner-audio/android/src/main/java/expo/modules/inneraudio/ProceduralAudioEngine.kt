@@ -58,6 +58,12 @@ internal data class AudioParameters(
   var binauralBreathInSeconds: Double = 4.0,
   var binauralBreathOutSeconds: Double = 8.0,
   var binauralBreathVariation: Double = 0.0,
+  /** 0 = the single binaural pair; 1 = a stack of three (4:5:6). See BinauralStack. */
+  var binauralStack: Double = 0.0,
+  /** A second stack that fades in as the first fades out: its carrier (0 = none), its beat (0 = the first's) and the crossfade. */
+  var binauralArrivalCarrierHz: Double = 0.0,
+  var binauralArrivalDeltaHz: Double = 0.0,
+  var binauralArrivalMix: Double = 0.0,
   var sleepEndMs: Double? = null,
 ) {
   fun setFrom(other: AudioParameters) {
@@ -93,6 +99,10 @@ internal data class AudioParameters(
     binauralBreathInSeconds = other.binauralBreathInSeconds
     binauralBreathOutSeconds = other.binauralBreathOutSeconds
     binauralBreathVariation = other.binauralBreathVariation
+    binauralStack = other.binauralStack
+    binauralArrivalCarrierHz = other.binauralArrivalCarrierHz
+    binauralArrivalDeltaHz = other.binauralArrivalDeltaHz
+    binauralArrivalMix = other.binauralArrivalMix
     sleepEndMs = other.sleepEndMs
   }
 }
@@ -381,6 +391,7 @@ object ProceduralAudioEngine {
   private val bedSide = BedSideNoise()
   private val bedDrift = BedDrift()
   private val binauralBreath = BinauralBreath()
+  private val binauralStack = BinauralStack()
   private var cosmicEnvelope = 0.0
   private val cosmicModel = CosmicModel()
   private val worldSalience = WorldSalienceScheduler()
@@ -814,6 +825,7 @@ object ProceduralAudioEngine {
     bedSide.reset(XORSHIFT_SEED)
     bedDrift.reset(XORSHIFT_SEED)
     binauralBreath.reset(XORSHIFT_SEED)
+    binauralStack.reset()
     cosmicEnvelope = 0.0
     cosmicModel.reset(XORSHIFT_SEED, sampleRate)
     worldSalience.reset(sampleRate)
@@ -940,6 +952,7 @@ object ProceduralAudioEngine {
       bedSide.reset(activeTimeline.seed)
       bedDrift.reset(activeTimeline.seed)
       binauralBreath.reset(activeTimeline.seed)
+      binauralStack.reset()
       cosmicModel.reset(activeTimeline.seed, sampleRate)
       worldSalience.reset(sampleRate)
       resetThresholdShift()
@@ -1235,9 +1248,14 @@ object ProceduralAudioEngine {
       // The binaural layer breathes: its level rises over an inhale and eases back over an exhale.
       binauralBreath.render(sampleRate, target.binauralBreathDb, target.binauralBreathInSeconds, target.binauralBreathOutSeconds, target.binauralBreathVariation)
       val binauralLevel = gains[1] * binauralBreath.gain
-      val speakerPulse = sin(phases[5]) * pulseEnvelope * binauralLevel * spatialRoom
-      val leftEntrainment = sin(phases[1]) * binauralLevel * spatialRoom * privateOutputMix + speakerPulse * (1 - privateOutputMix)
-      val rightEntrainment = sin(phases[2]) * binauralLevel * spatialRoom * privateOutputMix + speakerPulse * (1 - privateOutputMix)
+      // The single pair, or a stack of pairs for the worlds that ask for one (Mirror); with the stack off this is the pair untouched.
+      binauralStack.render(
+        sampleRate, target.binauralStack, target.binauralArrivalMix, target.binauralArrivalCarrierHz, target.binauralArrivalDeltaHz,
+        target.binauralCarrierHz, target.deltaHz, sin(phases[1]), sin(phases[2]), sin(phases[5]), pulseEnvelope,
+      )
+      val speakerPulse = binauralStack.speaker * binauralLevel * spatialRoom
+      val leftEntrainment = binauralStack.left * binauralLevel * spatialRoom * privateOutputMix + speakerPulse * (1 - privateOutputMix)
+      val rightEntrainment = binauralStack.right * binauralLevel * spatialRoom * privateOutputMix + speakerPulse * (1 - privateOutputMix)
       val thresholdDepth = threshold?.depth ?: 0.0
       val thresholdMotion = threshold?.motion ?: 0.0
       val harmonicTranslation = nextHarmonicTranslation(target)
@@ -2095,6 +2113,10 @@ object ProceduralAudioEngine {
       binauralBreathInSeconds = clamp(raw.binauralBreathInSeconds, 1.0, 12.0),
       binauralBreathOutSeconds = clamp(raw.binauralBreathOutSeconds, 2.0, 20.0),
       binauralBreathVariation = clamp(raw.binauralBreathVariation, 0.0, 0.4),
+      binauralStack = clamp(raw.binauralStack, 0.0, 1.0),
+      binauralArrivalCarrierHz = if (raw.binauralArrivalCarrierHz <= 0.0) 0.0 else clamp(raw.binauralArrivalCarrierHz, 100.0, 500.0),
+      binauralArrivalDeltaHz = clamp(raw.binauralArrivalDeltaHz, 0.0, 40.0),
+      binauralArrivalMix = clamp(raw.binauralArrivalMix, 0.0, 1.0),
       sleepEndMs = sleepEndMs,
     )
   }
@@ -2223,6 +2245,11 @@ object ProceduralAudioEngine {
     output.binauralBreathInSeconds = lerp(from.binauralBreathInSeconds, to.binauralBreathInSeconds)
     output.binauralBreathOutSeconds = lerp(from.binauralBreathOutSeconds, to.binauralBreathOutSeconds)
     output.binauralBreathVariation = lerp(from.binauralBreathVariation, to.binauralBreathVariation)
+    output.binauralStack = lerp(from.binauralStack, to.binauralStack)
+    output.binauralArrivalMix = lerp(from.binauralArrivalMix, to.binauralArrivalMix)
+    // 0 means "not set": a stage that has no second stack yet takes the next stage's, so the carrier never glides up from 0 Hz.
+    output.binauralArrivalCarrierHz = if (from.binauralArrivalCarrierHz <= 0.0) to.binauralArrivalCarrierHz else if (to.binauralArrivalCarrierHz <= 0.0) from.binauralArrivalCarrierHz else lerp(from.binauralArrivalCarrierHz, to.binauralArrivalCarrierHz)
+    output.binauralArrivalDeltaHz = if (from.binauralArrivalDeltaHz <= 0.0) to.binauralArrivalDeltaHz else if (to.binauralArrivalDeltaHz <= 0.0) from.binauralArrivalDeltaHz else lerp(from.binauralArrivalDeltaHz, to.binauralArrivalDeltaHz)
     output.sleepEndMs = null
     return output
   }

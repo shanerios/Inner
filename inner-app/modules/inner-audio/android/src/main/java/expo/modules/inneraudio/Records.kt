@@ -36,6 +36,10 @@ class AudioConfigRecord : Record {
   @Field var binauralBreathInSeconds: Double = 4.0
   @Field var binauralBreathOutSeconds: Double = 8.0
   @Field var binauralBreathVariation: Double = 0.0
+  @Field var binauralStack: Double = 0.0
+  @Field var binauralArrivalCarrierHz: Double = 0.0
+  @Field var binauralArrivalDeltaHz: Double = 0.0
+  @Field var binauralArrivalMix: Double = 0.0
 }
 
 class SpatialEventRecord : Record {

@@ -65,9 +65,14 @@ describe('the binaural layer breathes', () => {
     expect(swiftAll).toContain('let binauralLevel = gains[1] * binauralBreath.gain');
     // Headphones (two tones) and speakers (the pulse) both follow it, so the layer breathes either way.
     for (const source of [engine, swiftAll]) {
-      expect(source).toMatch(/speakerPulse = sin\(phases\[5\]\) \* pulseEnvelope \* binauralLevel \* spatialRoom/);
-      expect(source).toMatch(/leftEntrainment = sin\(phases\[1\]\) \* binauralLevel/);
-      expect(source).toMatch(/rightEntrainment = sin\(phases\[2\]\) \* binauralLevel/);
+      // The single pair goes through the stack (which returns it untouched when the stack is off) and the layer's level
+      // multiplies the result, so the breath reaches every sound the layer makes.
+      expect(source).toMatch(/speakerPulse = binauralStack\.speaker \* binauralLevel \* spatialRoom/);
+      expect(source).toMatch(/leftEntrainment = binauralStack\.left \* binauralLevel/);
+      expect(source).toMatch(/rightEntrainment = binauralStack\.right \* binauralLevel/);
+      expect(source).toMatch(/sin\(phases\[1\]\)/);
+      expect(source).toMatch(/sin\(phases\[2\]\)/);
+      expect(source).toMatch(/sin\(phases\[5\]\)/);
     }
     expect(engine).toContain('binauralBreath.reset(activeTimeline.seed)');
     expect(engine).toContain('binauralBreath.reset(XORSHIFT_SEED)');

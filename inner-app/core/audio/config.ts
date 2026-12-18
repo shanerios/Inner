@@ -33,6 +33,10 @@ export const PROCEDURAL_AUDIO_LIMITS = {
   binauralBreathInSeconds: { min: 1, max: 12 },
   binauralBreathOutSeconds: { min: 2, max: 20 },
   binauralBreathVariation: { min: 0, max: 0.4 },
+  binauralStack: { min: 0, max: 1 },
+  binauralArrivalCarrierHz: { min: 0, max: 500 },
+  binauralArrivalDeltaHz: { min: 0, max: 40 },
+  binauralArrivalMix: { min: 0, max: 1 },
 } as const;
 
 export const DEFAULT_PROCEDURAL_AUDIO_CONFIG: ProceduralAudioConfig = {
@@ -72,6 +76,25 @@ export const DEFAULT_PROCEDURAL_AUDIO_CONFIG: ProceduralAudioConfig = {
 
 const clamp = (value: number, min: number, max: number) =>
   Math.min(max, Math.max(min, Number.isFinite(value) ? value : min));
+
+/** The second stack's carrier is either off (0) or inside the same range as the first. */
+const arrivalCarrier = (value: number) =>
+  value <= 0 ? 0 : clamp(value, PROCEDURAL_AUDIO_LIMITS.binauralCarrierHz.min, PROCEDURAL_AUDIO_LIMITS.binauralCarrierHz.max);
+
+/** The stack fields, only the ones that are on, so a world that never asks for a stack serialises exactly as it always did. */
+function stackFields(value: Partial<ProceduralAudioConfig>): Pick<ProceduralAudioConfig, 'binauralStack' | 'binauralArrivalCarrierHz' | 'binauralArrivalDeltaHz' | 'binauralArrivalMix'> {
+  const limits = PROCEDURAL_AUDIO_LIMITS;
+  const stack = clamp(value.binauralStack ?? 0, limits.binauralStack.min, limits.binauralStack.max);
+  const carrier = arrivalCarrier(value.binauralArrivalCarrierHz ?? 0);
+  const delta = clamp(value.binauralArrivalDeltaHz ?? 0, limits.binauralArrivalDeltaHz.min, limits.binauralArrivalDeltaHz.max);
+  const mix = clamp(value.binauralArrivalMix ?? 0, limits.binauralArrivalMix.min, limits.binauralArrivalMix.max);
+  return {
+    ...(stack > 0 ? { binauralStack: stack } : {}),
+    ...(carrier > 0 ? { binauralArrivalCarrierHz: carrier } : {}),
+    ...(delta > 0 ? { binauralArrivalDeltaHz: delta } : {}),
+    ...(mix > 0 ? { binauralArrivalMix: mix } : {}),
+  };
+}
 
 const isNoiseColor = (value: unknown): value is NoiseColor =>
   value === 'white' || value === 'pink' || value === 'brown' || value === 'grey';
@@ -164,6 +187,7 @@ export function normalizeProceduralAudioConfig(
       PROCEDURAL_AUDIO_LIMITS.binauralBreathVariation.min,
       PROCEDURAL_AUDIO_LIMITS.binauralBreathVariation.max,
     ),
+    ...stackFields(value),
     harmonicTranslation: clamp(value.harmonicTranslation ?? DEFAULT_PROCEDURAL_AUDIO_CONFIG.harmonicTranslation, gain.min, gain.max),
     templeGain: clamp(value.templeGain ?? DEFAULT_PROCEDURAL_AUDIO_CONFIG.templeGain, gain.min, gain.max),
     templeIntensity: clamp(value.templeIntensity ?? DEFAULT_PROCEDURAL_AUDIO_CONFIG.templeIntensity, gain.min, gain.max),
