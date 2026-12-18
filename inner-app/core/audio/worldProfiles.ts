@@ -1,8 +1,8 @@
 import type { NoiseColor, ProceduralEnvironment } from './types';
 
 export type AudioWorld = Exclude<ProceduralEnvironment, 'none'>;
-/** The worlds a night can be built on. The wind is a mixer-only world, and the sanctum belongs to the Induction alone. */
-export type OvernightAudioWorld = Exclude<AudioWorld, 'wind' | 'sanctum'>;
+/** The worlds a night can be built on. The wind is a mixer-only world; the sanctum belongs to the Induction and the mirror to the introduction. */
+export type OvernightAudioWorld = Exclude<AudioWorld, 'wind' | 'sanctum' | 'mirror'>;
 export type WorldScale = 'intimate' | 'natural' | 'vast';
 export type WorldMotion = 'still' | 'drift' | 'surge' | 'orbit' | 'stochastic';
 export type WorldEventRole = 'texture' | 'accent' | 'anchor';
@@ -111,6 +111,11 @@ export type WorldBinaural = {
     exhaleSeconds: number;
     variation: number;
   };
+  /**
+   * A world that plays its carrier as a stack of three pairs (4:5:6, level-matched) and can step to a second, higher
+   * stack at its own beat. Left out by every world that keeps a single pair.
+   */
+  stack?: { arrivalCarrierHz: number; arrivalBeatHz: number };
   /** Why: what it is for, and how little of it rests on evidence. */
   rationale: string;
 };
@@ -387,6 +392,43 @@ export const WORLD_PROFILES: Record<AudioWorld, WorldProfile> = {
       rationale: 'A carrier two and a half times the chorus root of 110 Hz, with a theta-leaning beat that eases down a little over the practice. Theory only: binaural-beat entrainment has weak and mixed evidence, so this is atmosphere, not a claim.',
     },
   },
+  /**
+   * The introduction's world: a bright, open room entered by passing through a mirror. Like the Sanctum it is free and
+   * never offered for a night. It has no hall of its own yet: it is a noise bed, a binaural stack and the glass the
+   * introduction's journey plays, in a large room that is more absorbent and brighter in its tail than the Sanctum.
+   */
+  mirror: {
+    id: 'mirror', label: 'Mirror', concept: 'A bright, open room entered by passing through a mirror, held by a low stack of tones that steps up as you cross.',
+    foundation: ['filtered-air', 'binaural-stack'],
+    acoustics: { scale: 'vast', absorption: 0.25, diffusion: 0.9, width: 1 },
+    signatures: ['glass', 'walk-through'], motion: 'still',
+    events: [],
+    recognitionRecoverySeconds: 2,
+    bed: {
+      noiseColor: 'pink',
+      noiseGainScale: 0.7,
+      noiseHighCutHz: 1800,
+      noiseWidth: 1,
+      noiseDriftDb: 2,
+      noiseDriftSeconds: 16,
+      binauralGainScale: 1,
+      remNoiseTaper: REM_NOISE_TAPER,
+      rationale: {
+        goal: 'A soft, wide wash of air for the glass and the voice to stand in, brightening as the crossing happens.',
+        atmosphere: 'An open, even breath of sound, uncorrelated between the ears so it feels like a room and not a source.',
+        basis: 'Theory only: this world is heard awake for under a minute, so the bed is chosen for its width and softness, not for any effect.',
+      },
+    },
+    binaural: {
+      carrierHz: 220,
+      beatHz: { entry: 3.5, prepEnd: 3.5, descent: 3.5, earlySleep: 3.5, remSleep: 3.5 },
+      trimDb: 0,
+      levelDb: -10,
+      breath: BINAURAL_BREATH,
+      stack: { arrivalCarrierHz: 440, arrivalBeatHz: 8 },
+      rationale: 'A low stack on a 55 Hz root (220, 275, 330 Hz, a 4:5:6 chord) that steps up an octave and to a faster beat at the crossing. Theory only: binaural-beat entrainment has weak and mixed evidence, so the stack is part of the sound and is never presented as an effect.',
+    },
+  },
 };
 
 const OVERNIGHT_WORLD_ORDER: readonly OvernightAudioWorld[] = ['ocean', 'abyssal', 'forest', 'temple', 'cosmic', 'fire'];
@@ -439,6 +481,9 @@ export type BinauralStageOverrides = {
   binauralBreathInSeconds?: number;
   binauralBreathOutSeconds?: number;
   binauralBreathVariation?: number;
+  binauralStack?: number;
+  binauralArrivalCarrierHz?: number;
+  binauralArrivalDeltaHz?: number;
 };
 
 export function binauralForWorld(
@@ -460,5 +505,8 @@ export function binauralForWorld(
     binauralBreathInSeconds: binaural.breath.inhaleSeconds,
     binauralBreathOutSeconds: binaural.breath.exhaleSeconds,
     binauralBreathVariation: binaural.breath.variation,
+    ...(binaural.stack
+      ? { binauralStack: 1, binauralArrivalCarrierHz: binaural.stack.arrivalCarrierHz, binauralArrivalDeltaHz: binaural.stack.arrivalBeatHz }
+      : {}),
   };
 }

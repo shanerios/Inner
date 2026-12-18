@@ -1,7 +1,7 @@
 import { describe, expect, it } from '@jest/globals';
 import { binauralForWorld, noiseForWorld, OVERNIGHT_WORLD_PROFILES, WORLD_PROFILES } from '../worldProfiles';
 
-const WORLD_IDS = ['ocean', 'abyssal', 'wind', 'fire', 'cosmic', 'forest', 'temple', 'sanctum'] as const;
+const WORLD_IDS = ['ocean', 'abyssal', 'wind', 'fire', 'cosmic', 'forest', 'temple', 'sanctum', 'mirror'] as const;
 
 describe('procedural world profiles', () => {
   it('defines one complete profile for every procedural world', () => {
@@ -93,12 +93,13 @@ describe('procedural world profiles', () => {
       expect(trimDb).toBeLessThanOrEqual(0);
       expect(trimDb).toBeGreaterThanOrEqual(-8);
       // The wind keeps the app's original field, whose preparation ends at 4 Hz; every designed world stays out of delta.
+      // The mirror is heard awake for under a minute and never through a night, so its 3.5 Hz beat is exempt from the sleep rules.
       for (const beat of Object.values(beatHz)) {
-        if (world.id !== 'wind') expect(beat).toBeGreaterThanOrEqual(4.5);
+        if (world.id !== 'wind' && world.id !== 'mirror') expect(beat).toBeGreaterThanOrEqual(4.5);
         expect(beat).toBeLessThanOrEqual(9.5);
       }
       // Through the REM-rich hours the beat is not held in slow territory.
-      expect(beatHz.remSleep).toBeGreaterThanOrEqual(5);
+      if (world.id !== 'mirror') expect(beatHz.remSleep).toBeGreaterThanOrEqual(5);
       expect(beatHz.earlySleep).toBeGreaterThanOrEqual(beatHz.descent);
       expect(rationale).toMatch(/theory|research|stud|measur/i);
     }
@@ -151,6 +152,18 @@ describe('procedural world profiles', () => {
     const onlyTheBreath = { binauralBreathDb: 10, binauralBreathInSeconds: 4, binauralBreathOutSeconds: 8, binauralBreathVariation: 0.15 };
     expect(binauralForWorld('ocean', 'learn', {})).toEqual(onlyTheBreath);
     expect(binauralForWorld('ocean', 'not-a-stage', { binauralDeltaHz: 8 })).toEqual(onlyTheBreath);
+  });
+
+  it('gives the mirror a stack, which no overnight world has, and keeps it out of every night', () => {
+    expect(WORLD_PROFILES.mirror.binaural.stack).toEqual({ arrivalCarrierHz: 440, arrivalBeatHz: 8 });
+    expect(binauralForWorld('mirror', 'learn', { binauralCarrierHz: 208 })).toMatchObject({
+      binauralStack: 1, binauralArrivalCarrierHz: 440, binauralArrivalDeltaHz: 8, binauralCarrierHz: 220,
+    });
+    for (const world of Object.values(WORLD_PROFILES)) if (world.id !== 'mirror') expect(world.binaural.stack).toBeUndefined();
+    for (const id of ['ocean', 'abyssal', 'forest', 'temple', 'cosmic', 'fire', 'sanctum'] as const) {
+      expect(binauralForWorld(id, 'learn', { binauralCarrierHz: 208 })).not.toHaveProperty('binauralStack');
+    }
+    expect(OVERNIGHT_WORLD_PROFILES.map((world) => world.id)).not.toContain('mirror');
   });
 
   it('drives the overnight picker from the same world catalog', () => {
