@@ -21,6 +21,9 @@ const MIRROR = WORLD_PROFILES.mirror;
 const STACK = MIRROR.binaural.stack;
 const SECOND = 1_000;
 
+/** The introduction's own slow beat. The night uses the world's sleep-safe beats instead. */
+const INTRO_BEAT_HZ = 3.5;
+
 /** The crossing, in seconds. */
 export const MIRROR_CROSSING_SECONDS = 24;
 export const MIRROR_INTRO_SECONDS = 48;
@@ -87,7 +90,7 @@ const sound = (seconds: number): ProceduralAudioPatch => {
     noiseDriftDb: MIRROR.bed.noiseDriftDb,
     noiseDriftSeconds: MIRROR.bed.noiseDriftSeconds,
     binauralCarrierHz: MIRROR.binaural.carrierHz,
-    binauralDeltaHz: MIRROR.binaural.beatHz.entry,
+    binauralDeltaHz: INTRO_BEAT_HZ,
     binauralGain: level(BINAURAL_GAIN * bed),
     binauralBreathDb: BREATH.depthDb.preparation,
     binauralBreathInSeconds: BREATH.inhaleSeconds,

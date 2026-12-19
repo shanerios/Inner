@@ -8,6 +8,7 @@ import {
 } from '../mirrorIntroJourney';
 import { MIRROR_INTRO_VOICE_CLIP_IDS } from '../mirrorIntroVoiceIds';
 import { compileAudioJourneyTimeline } from '../timeline';
+import { resolvePlaybackStart } from '../../../src/core/subscriptions/playbackOrigin';
 import { decideStart, environmentsOfTimeline, isPremiumOvernightEnvironment, playerStartFromRoute } from '../../../src/core/subscriptions/playbackPolicy';
 
 jest.mock('@react-native-async-storage/async-storage', () => ({
@@ -37,11 +38,20 @@ describe('The Mirror introduction', () => {
     expect(new Set(compiled.stages.map(item => item.id)).size).toBe(compiled.stages.length);
   });
 
-  it('is free and kept out of every list', () => {
+  it('is free for everyone, though the Mirror is a premium night world', async () => {
     expect(environmentsOfTimeline(timeline)).toEqual(['mirror']);
-    for (const environment of environmentsOfTimeline(timeline)) expect(isPremiumOvernightEnvironment(environment)).toBe(false);
-    const start = playerStartFromRoute({ playbackKind: 'factory' }, timeline);
-    for (const status of ['member', 'not_member', 'unknown'] as const) expect(decideStart(start, status)).toEqual({ allowed: true });
+    expect(isPremiumOvernightEnvironment('mirror')).toBe(true);
+    // The real record is recognised as a shipped journey, so it starts without a membership check.
+    const resolved = await resolvePlaybackStart({ playbackKind: 'factory' }, MIRROR_INTRO_JOURNEY as never, {} as never);
+    expect(resolved).toMatchObject({ status: 'resolved', start: { kind: 'factory' } });
+    if (resolved.status !== 'resolved') throw new Error('unreachable');
+    for (const status of ['member', 'not_member', 'unknown'] as const) expect(decideStart(resolved.start, status)).toEqual({ allowed: true });
+    // Anything else on the Mirror, even carrying the same id and a factory label, is a night and needs a membership.
+    const altered = { ...MIRROR_INTRO_JOURNEY, timeline: { ...MIRROR_INTRO_JOURNEY.timeline, seed: 1 } };
+    const other = await resolvePlaybackStart({ playbackKind: 'factory' }, altered as never, {} as never);
+    if (other.status !== 'resolved') throw new Error('unreachable');
+    expect(other.start.kind).toBe('overnight_new');
+    expect(decideStart(other.start, 'not_member')).toMatchObject({ allowed: false });
     expect(FACTORY_AUDIO_JOURNEYS.map(item => item.id)).not.toContain(MIRROR_INTRO_JOURNEY_ID);
     expect(MIRROR_INTRO_JOURNEY.overnight).toBeUndefined();
   });

@@ -1,5 +1,6 @@
 import { FACTORY_AUDIO_JOURNEYS, type FactoryAudioJourney } from './factoryJourneys';
 import { identityPatch } from './identityArc';
+import { mirrorLevelsSaid, mirrorPatch } from './mirrorNight';
 import { binauralForWorld, noiseForWorld } from './worldProfiles';
 import { toneGainForEnvironment } from './config';
 import { SILENT_BED, type CompiledOvernightProtocol } from './overnightProtocol';
@@ -44,9 +45,13 @@ export function overnightJourney(
           label: phase.label,
           durationMs,
           transitionMs: Math.min(5_000, durationMs),
-          target: phase.kind === 'recognitionWindow'
-            ? { ...phase.audioConfig, masterGain: phase.audioConfig.masterGain * backgroundDuckGain }
-            : phase.audioConfig,
+          target: {
+            ...(phase.kind === 'recognitionWindow'
+              ? { ...phase.audioConfig, masterGain: phase.audioConfig.masterGain * backgroundDuckGain }
+              : phase.audioConfig),
+            // A level left out of a normalised config means "keep the last stage's", so the Mirror says its zeros aloud.
+            ...(environment === 'mirror' ? mirrorLevelsSaid(phase.audioConfig) : {}),
+          },
           spatialEvents: protocol.events
             .filter(event => event.phaseId === phase.id)
             .filter(event => event.actions.some(action => action.kind === 'playRecognitionSignal'))
@@ -128,6 +133,13 @@ export function overnightJourney(
             ...(typeof stage.target.noiseGain === 'number'
               ? noiseForWorld(environment, { noiseColor: stage.target.noiseColor ?? null, noiseGain: stage.target.noiseGain })
               : {}),
+            ...mirrorPatch(
+              environment,
+              'preparation',
+              typeof stage.target.noiseGain === 'number'
+                ? noiseForWorld(environment, { noiseColor: stage.target.noiseColor ?? null, noiseGain: stage.target.noiseGain }).noiseGain
+                : undefined,
+            ),
           },
         }),
         ...overnightStages,

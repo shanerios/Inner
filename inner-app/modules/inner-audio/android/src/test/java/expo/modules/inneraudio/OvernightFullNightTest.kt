@@ -67,6 +67,16 @@ class OvernightFullNightTest {
     spatialTarget = json.getString("spatialTarget")
     spatialDepth = json.getDouble("spatialDepth")
     spatialRate = json.getDouble("spatialRate")
+    binauralStack = json.optDouble("binauralStack", 0.0)
+    binauralArrivalCarrierHz = json.optDouble("binauralArrivalCarrierHz", 0.0)
+    binauralArrivalDeltaHz = json.optDouble("binauralArrivalDeltaHz", 0.0)
+    binauralArrivalMix = json.optDouble("binauralArrivalMix", 0.0)
+    mirrorGlassLow = json.optDouble("mirrorGlassLow", 0.0)
+    mirrorGlassHigh = json.optDouble("mirrorGlassHigh", 0.0)
+    mirrorChord = json.optDouble("mirrorChord", 0.0)
+    mirrorAir = json.optDouble("mirrorAir", 0.0)
+    mirrorAnchor = json.optDouble("mirrorAnchor", 0.0)
+    mirrorAnchorEveryS = json.optDouble("mirrorAnchorEveryS", 0.0)
   }
 
   private fun timelineFrom(fixture: JSONObject): AudioTimelineRecord = AudioTimelineRecord().apply {
@@ -166,7 +176,17 @@ class OvernightFullNightTest {
     )
   }
 
-  private fun runFullNightScenario(fixtureFileName: String, tag: String, checkpointSessionId: String) {
+  /** Mirror / Gentle / Bell / 8h, seed 4242: the Mirror's night through the real engine. */
+  @Test fun mirrorGentleBellOvernightJourneyRunsToCompletion() {
+    runFullNightScenario(
+      fixtureFileName = "overnight-mirror-gentle-bell-fixture.json",
+      tag = "mirror-night",
+      checkpointSessionId = "mirror-night",
+      authoredStages = 14, // the first sleep stage is longer than four hours, so it is authored in two
+    )
+  }
+
+  private fun runFullNightScenario(fixtureFileName: String, tag: String, checkpointSessionId: String, authoredStages: Int = 13) {
     val fixture = loadFixture(fixtureFileName)
     val timeline = timelineFrom(fixture)
     val baseConfig = AudioConfigRecord()
@@ -363,7 +383,7 @@ class OvernightFullNightTest {
 
     // Core assertions -- see the report for full narrative detail.
     assertEquals(0L, nonFiniteTotal)
-    assertEquals(13, timeline.stages.size)
+    assertEquals(authoredStages, timeline.stages.size)
     assertTrue("expected >= 9 stage transitions (13 authored, throttled polling may coalesce adjacent short ones)", stageTransitions.size >= 9)
     assertEquals(1, completionCount)
     windows.forEach { w -> assertEquals("window at ${w.startMs}ms had non-finite samples", 0L, w.nonFiniteCount) }

@@ -14,7 +14,7 @@ import { overnightJourney } from '../overnightJourney';
 const OUT = path.resolve(__dirname, '../../../modules/inner-audio/android/src/test/resources');
 const write = process.env.WRITE_NATIVE_FIXTURES === '1' ? it : it.skip;
 
-function fixtureFor(environment: 'none' | 'ocean', accelerated: boolean, minutes: number) {
+function fixtureFor(environment: 'none' | 'ocean' | 'mirror', accelerated: boolean, minutes: number) {
   const mode = environment === 'none' ? 'recognition_only' as const : 'full' as const;
   const source = createRecognitionOvernightProtocol({
     sleepDurationMinutes: minutes, environment, mode, signalId: 'bell', cuePlan: 'standard', feel: 'gentle',
@@ -39,5 +39,9 @@ describe('native fixture generation', () => {
     fs.writeFileSync(path.join(OUT, 'recognition-only-accelerated-fixture.json'), JSON.stringify(fixtureFor('none', true, 450)));
     fs.writeFileSync(path.join(OUT, 'full-reference-accelerated-fixture.json'), JSON.stringify(fixtureFor('ocean', true, 450)));
     fs.writeFileSync(path.join(OUT, 'recognition-only-night-fixture.json'), JSON.stringify(fixtureFor('none', false, 360)));
+  });
+
+  write('writes the Mirror night fixture', () => {
+    fs.writeFileSync(path.join(OUT, 'overnight-mirror-gentle-bell-fixture.json'), JSON.stringify(fixtureFor('mirror', false, 480)));
   });
 });

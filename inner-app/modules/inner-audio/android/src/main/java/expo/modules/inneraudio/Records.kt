@@ -44,6 +44,8 @@ class AudioConfigRecord : Record {
   @Field var mirrorGlassHigh: Double = 0.0
   @Field var mirrorChord: Double = 0.0
   @Field var mirrorAir: Double = 0.0
+  @Field var mirrorAnchor: Double = 0.0
+  @Field var mirrorAnchorEveryS: Double = 0.0
 }
 
 class SpatialEventRecord : Record {

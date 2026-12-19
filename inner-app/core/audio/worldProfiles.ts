@@ -1,8 +1,8 @@
 import type { NoiseColor, ProceduralEnvironment } from './types';
 
 export type AudioWorld = Exclude<ProceduralEnvironment, 'none'>;
-/** The worlds a night can be built on. The wind is a mixer-only world; the sanctum belongs to the Induction and the mirror to the introduction. */
-export type OvernightAudioWorld = Exclude<AudioWorld, 'wind' | 'sanctum' | 'mirror'>;
+/** The worlds a night can be built on. The wind is a mixer-only world and the sanctum belongs to the Induction. */
+export type OvernightAudioWorld = Exclude<AudioWorld, 'wind' | 'sanctum'>;
 export type WorldScale = 'intimate' | 'natural' | 'vast';
 export type WorldMotion = 'still' | 'drift' | 'surge' | 'orbit' | 'stochastic';
 export type WorldEventRole = 'texture' | 'accent' | 'anchor';
@@ -393,9 +393,10 @@ export const WORLD_PROFILES: Record<AudioWorld, WorldProfile> = {
     },
   },
   /**
-   * The introduction's world: a bright, open room entered by passing through a mirror. Like the Sanctum it is free and
-   * never offered for a night. It has no hall of its own yet: it is a noise bed, a binaural stack and the glass the
-   * introduction's journey plays, in a large room that is more absorbent and brighter in its tail than the Sanctum.
+   * A bright, open room entered by passing through a mirror. It is the introduction's world (free, played at its own 3.5 Hz
+   * beat) and a premium night: a noise bed, a binaural stack and bowed glass in a large room that is more absorbent and
+   * brighter in its tail than the Sanctum. Through a night the glass steps back as sleep deepens (see mirrorNight.ts) and the
+   * walk through the glass is its signature, played by the engine at its own pace.
    */
   mirror: {
     id: 'mirror', label: 'Mirror', concept: 'A bright, open room entered by passing through a mirror, held by a low stack of tones that steps up as you cross.',
@@ -421,7 +422,7 @@ export const WORLD_PROFILES: Record<AudioWorld, WorldProfile> = {
     },
     binaural: {
       carrierHz: 220,
-      beatHz: { entry: 3.5, prepEnd: 3.5, descent: 3.5, earlySleep: 3.5, remSleep: 3.5 },
+      beatHz: { entry: 6, prepEnd: 5.5, descent: 5, earlySleep: 5, remSleep: 5.5 },
       trimDb: 0,
       levelDb: -10,
       breath: BINAURAL_BREATH,
@@ -431,7 +432,7 @@ export const WORLD_PROFILES: Record<AudioWorld, WorldProfile> = {
   },
 };
 
-const OVERNIGHT_WORLD_ORDER: readonly OvernightAudioWorld[] = ['ocean', 'abyssal', 'forest', 'temple', 'cosmic', 'fire'];
+const OVERNIGHT_WORLD_ORDER: readonly OvernightAudioWorld[] = ['ocean', 'abyssal', 'forest', 'temple', 'cosmic', 'fire', 'mirror'];
 
 export const OVERNIGHT_WORLD_PROFILES: ReadonlyArray<WorldProfile & { id: OvernightAudioWorld }> =
   OVERNIGHT_WORLD_ORDER.map((id) => ({ ...WORLD_PROFILES[id], id }));

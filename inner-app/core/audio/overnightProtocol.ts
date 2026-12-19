@@ -1,5 +1,6 @@
 import { normalizeProceduralAudioConfig } from './config';
 import { identityPatch } from './identityArc';
+import { mirrorPatch } from './mirrorNight';
 import { worldBed, worldBinaural } from './worldProfiles';
 import { recognitionCueMinutesForDuration, type LucidSignalCuePlan } from '../lucidSignalPlans';
 import type { NightRecipeRecognitionWindow } from '../nightRecipes';
@@ -238,12 +239,13 @@ export function createRecognitionOvernightProtocol(options: RecognitionOvernight
         masterGain: 0.58,
         toneGain: 0.01,
         ...identityPatch(profileEnvironment, 'preparation', feel),
+        ...mirrorPatch(profileEnvironment, 'preparation', 0.12 * bed.noiseGainScale),
       },
       events: [{ id: 'journey-begins', trigger: { kind: 'phaseStart' }, actions: [{ kind: 'markEvent', name: 'overnight_started' }] }],
     },
     {
       id: 'descent', label: 'Descent', kind: 'descent', durationMs: descentMs,
-      audio: { binauralCarrierHz: field.carrierHz, binauralDeltaHz: field.beatHz.descent, binauralBreathDb: field.breath.depthDb.descent, binauralGain: 0.18 * binauralWorldScale, environmentGain, noiseGain: 0.13 * bed.noiseGainScale, masterGain: 0.48, thresholdShift: 1, ...identityPatch(profileEnvironment, 'descent', feel) },
+      audio: { binauralCarrierHz: field.carrierHz, binauralDeltaHz: field.beatHz.descent, binauralBreathDb: field.breath.depthDb.descent, binauralGain: 0.18 * binauralWorldScale, environmentGain, noiseGain: 0.13 * bed.noiseGainScale, masterGain: 0.48, thresholdShift: 1, ...identityPatch(profileEnvironment, 'descent', feel), ...mirrorPatch(profileEnvironment, 'descent', 0.13 * bed.noiseGainScale) },
     },
   ];
 
@@ -259,7 +261,7 @@ export function createRecognitionOvernightProtocol(options: RecognitionOvernight
     if (protectionMs >= 1_000) {
       phases.push({
         id: `sleep-protection-${index + 1}`, label: 'Sleep Protection', kind: 'sleepProtection', durationMs: protectionMs,
-        audio: { toneGain: 0, binauralDeltaHz: index === 0 ? field.beatHz.earlySleep : field.beatHz.remSleep, binauralBreathDb: index === 0 ? field.breath.depthDb.earlySleep : field.breath.depthDb.remSleep, binauralGain: 0.08 * binauralWorldScale, noiseGain: 0.1 * bed.noiseGainScale * (index === 0 ? 1 : bed.remNoiseTaper), environmentGain: environmentGain * 0.75, masterGain: 0.35, ...identityPatch(profileEnvironment, index === 0 ? 'earlySleep' : 'remSleep', feel) },
+        audio: { toneGain: 0, binauralDeltaHz: index === 0 ? field.beatHz.earlySleep : field.beatHz.remSleep, binauralBreathDb: index === 0 ? field.breath.depthDb.earlySleep : field.breath.depthDb.remSleep, binauralGain: 0.08 * binauralWorldScale, noiseGain: 0.1 * bed.noiseGainScale * (index === 0 ? 1 : bed.remNoiseTaper), environmentGain: environmentGain * 0.75, masterGain: 0.35, ...identityPatch(profileEnvironment, index === 0 ? 'earlySleep' : 'remSleep', feel), ...mirrorPatch(profileEnvironment, index === 0 ? 'earlySleep' : 'lateSleep', 0.1 * bed.noiseGainScale * (index === 0 ? 1 : bed.remNoiseTaper)) },
       });
     }
     phases.push({
@@ -286,7 +288,7 @@ export function createRecognitionOvernightProtocol(options: RecognitionOvernight
   if (remainingSleepMs >= 1_000) {
     phases.push({
       id: 'sleep-protection-final', label: 'Sleep Protection', kind: 'sleepProtection', durationMs: remainingSleepMs,
-      audio: { toneGain: 0, binauralDeltaHz: recognitionWindows.length ? field.beatHz.remSleep : field.beatHz.earlySleep, binauralBreathDb: recognitionWindows.length ? field.breath.depthDb.remSleep : field.breath.depthDb.earlySleep, binauralGain: 0.05 * binauralWorldScale, noiseGain: 0.08 * bed.noiseGainScale * (recognitionWindows.length ? bed.remNoiseTaper : 1), environmentGain: environmentGain * 0.6, masterGain: 0.3, ...identityPatch(profileEnvironment, recognitionWindows.length ? 'remSleep' : 'earlySleep', feel) },
+      audio: { toneGain: 0, binauralDeltaHz: recognitionWindows.length ? field.beatHz.remSleep : field.beatHz.earlySleep, binauralBreathDb: recognitionWindows.length ? field.breath.depthDb.remSleep : field.breath.depthDb.earlySleep, binauralGain: 0.05 * binauralWorldScale, noiseGain: 0.08 * bed.noiseGainScale * (recognitionWindows.length ? bed.remNoiseTaper : 1), environmentGain: environmentGain * 0.6, masterGain: 0.3, ...identityPatch(profileEnvironment, recognitionWindows.length ? 'remSleep' : 'earlySleep', feel), ...mirrorPatch(profileEnvironment, 'lateSleep', 0.08 * bed.noiseGainScale * (recognitionWindows.length ? bed.remNoiseTaper : 1)) },
     });
   }
   phases.push({

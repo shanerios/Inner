@@ -1,4 +1,5 @@
 import { createDreamIncubationJourney, FACTORY_AUDIO_JOURNEYS } from '../../../core/audio/factoryJourneys';
+import { MIRROR_INTRO_JOURNEY, MIRROR_INTRO_JOURNEY_ID } from '../../../core/audio/mirrorIntroJourney';
 import { journeyForContinuation } from '../../../core/journeyContinuation';
 import type { JourneyMemorySession } from '../../../core/journeyMemory';
 import { playerStartFromRoute, type PlaybackStart, type PlaybackStartKind } from './playbackPolicy';
@@ -89,6 +90,9 @@ export function isVerifiedFactoryJourney(journey: JourneyLike): boolean {
     const variation = FACTORY_VARIATIONS[journey.id] ?? { journey: [], timeline: [] };
     return sameContent(withoutFields(journey, variation), withoutFields(catalog as unknown as JourneyLike, variation));
   }
+  // The 48-second introduction is free for everyone. It plays on the Mirror, which is a premium night world, so it has to be
+  // recognised as the exact record the app ships; anything else on the Mirror is classified by its content as a night.
+  if (journey.id === MIRROR_INTRO_JOURNEY_ID) return sameContent(journey, MIRROR_INTRO_JOURNEY);
   if (INCUBATION_ID.test(journey.id)) {
     const template = createDreamIncubationJourney('template') as unknown as JourneyLike;
     return sameContent(withoutFields(journey, INCUBATION_VARIATION), withoutFields(template, INCUBATION_VARIATION));

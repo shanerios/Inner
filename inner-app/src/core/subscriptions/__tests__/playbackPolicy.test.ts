@@ -23,11 +23,11 @@ jest.mock('react-native-purchases', () => ({
 }));
 
 const FREE_OVERNIGHT = ['ocean', 'forest', 'none', 'sanctum'];
-const PREMIUM_OVERNIGHT = ['temple', 'abyssal', 'cosmic', 'fire'];
+const PREMIUM_OVERNIGHT = ['temple', 'abyssal', 'cosmic', 'fire', 'mirror'];
 const STATUSES: MembershipStatus[] = ['member', 'not_member', 'unknown'];
 
 describe('premium overnight environments', () => {
-  it('lists exactly the four gated worlds', () => {
+  it('lists exactly the five gated worlds', () => {
     expect([...PREMIUM_OVERNIGHT_ENVIRONMENTS].sort()).toEqual([...PREMIUM_OVERNIGHT].sort());
   });
 
