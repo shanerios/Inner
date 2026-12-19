@@ -187,6 +187,55 @@ class OvernightFullNightTest {
     )
   }
 
+  /**
+   * The first stage used to fade in from the engine's default config, which carries a 528 Hz tone at 0.22, so every night began
+   * with a tone that swelled and fell away over the stage's first seconds. A night now begins at the first stage's own levels.
+   */
+  @Test fun aNightBeginsWithoutAFadingTone() {
+    fun toneByHalfSecond(firstStageTransitionMs: Double?): List<Double> {
+      val fixture = loadFixture("overnight-mirror-gentle-bell-fixture.json")
+      val timeline = timelineFrom(fixture)
+      if (firstStageTransitionMs != null) timeline.stages[0].transitionMs = firstStageTransitionMs
+      ProceduralAudioEngine.reset()
+      ProceduralAudioEngine.onSleepTimerElapsed = null
+      ProceduralAudioEngine.checkpointSessionId = null
+      val sampleRate = ProceduralAudioEngine.sampleRate
+      var frames = 0L
+      ProceduralAudioEngine.wallClockMs = { (frames * 1_000.0 / sampleRate).toLong() }
+      ProceduralAudioEngine.configure(AudioConfigRecord())
+      ProceduralAudioEngine.setTimeline(timeline)
+      ProceduralAudioEngine.checkpointSessionId = "start-tone"
+      ProceduralAudioEngine.setSleepTimer(fixture.getDouble("totalDurationMs"))
+      val bufferFrames = 960
+      val buffer = FloatArray(bufferFrames * 2)
+      val window = (sampleRate / 2).toInt()
+      val result = ArrayList<Double>()
+      var re = 0.0; var im = 0.0; var inWindow = 0
+      val step = 2.0 * Math.PI * 528.0 / sampleRate
+      var n = 0L
+      var peak = 0f
+      while (result.size < 24) {
+        java.util.Arrays.fill(buffer, 0f)
+        ProceduralAudioEngine.render(buffer, bufferFrames)
+        frames += bufferFrames
+        for (i in 0 until bufferFrames) {
+          val sample = buffer[i * 2].toDouble()
+          if (Math.abs(buffer[i * 2]) > peak) peak = Math.abs(buffer[i * 2])
+          re += sample * Math.cos(step * n); im += sample * Math.sin(step * n); n++; inWindow++
+          if (inWindow == window) { result.add(2.0 * Math.sqrt(re * re + im * im) / window); re = 0.0; im = 0.0; inWindow = 0 }
+        }
+      }
+      println("[start-tone] peak=" + peak)
+      return result
+    }
+    val before = toneByHalfSecond(8_000.0)
+    val after = toneByHalfSecond(null)
+    println("[start-tone] before=" + before.joinToString(",") { String.format("%.5f", it) })
+    println("[start-tone] after=" + after.joinToString(",") { String.format("%.5f", it) })
+    assertTrue("the old start swelled a 528 Hz tone: ${before.maxOrNull()}", before.maxOrNull()!! > 0.01)
+    assertTrue("a night now starts without it: ${after.maxOrNull()}", after.maxOrNull()!! < before.maxOrNull()!! / 4)
+  }
+
   private fun runFullNightScenario(fixtureFileName: String, tag: String, checkpointSessionId: String, authoredStages: Int = 13) {
     val fixture = loadFixture(fixtureFileName)
     val timeline = timelineFrom(fixture)

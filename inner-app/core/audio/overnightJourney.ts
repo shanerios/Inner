@@ -137,6 +137,10 @@ export function overnightJourney(
           target: { ...stage.target, ...SILENT_BED },
         } : {
           ...stage,
+          // The engine blends the first stage from its default config, which carries a 528 Hz tone: a stage that fades in from
+          // it is heard as a tone that starts and falls away. The first stage begins at its own levels; the journey's
+          // fade-in makes the start gentle.
+          transitionMs: index === 0 ? 0 : stage.transitionMs,
           target: {
             ...stage.target,
             toneGain: typeof stage.target.toneGain === 'number'
