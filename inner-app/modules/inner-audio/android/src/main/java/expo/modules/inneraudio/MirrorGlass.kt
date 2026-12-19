@@ -32,8 +32,8 @@ internal class MirrorGlass {
     const val GLASS_LOW_HZ = 440.0
     const val GLASS_HIGH_HZ = 880.0
     val RATIOS = doubleArrayOf(1.0, 1.25, 1.5, 2.0, 2.5)
-    const val GLASS_LOW_GAIN = 0.024
-    const val GLASS_HIGH_GAIN = 0.036
+    const val GLASS_LOW_GAIN = 0.038
+    const val GLASS_HIGH_GAIN = 0.057
     const val SLOTS = 4
     const val NOTE_MIN_SECONDS = 9.5
     const val NOTE_SPREAD_SECONDS = 2.5
@@ -56,7 +56,7 @@ internal class MirrorGlass {
 
     // Dings: struck glass with a long ring.
     const val PING_SLOTS = 4
-    const val PING_GAIN = 0.02
+    const val PING_GAIN = 0.032
     /**
      * The one rule of attacks: only the short undertone ding may begin quickly. Every other tone (the bowed notes, the long
      * rings, and the arrival swell, whose levels the journey ramps) has a long lead in and a long fall, so nothing in the

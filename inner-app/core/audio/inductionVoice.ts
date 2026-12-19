@@ -36,10 +36,10 @@ const { getAssetByID } = require('@react-native/assets-registry/registry') as { 
  * address at all, so the clip is named by its raw resource and the native module copies it to a file itself. Anywhere
  * the asset has a real address (a development server, or iOS) it is downloaded to the cache as usual.
  */
-async function clipLocation(id: InductionVoiceClipId): Promise<{ uri: string; how: string }> {
-  const asset = Asset.fromModule(VOICE_ASSETS[id]);
+export async function bundledClipLocation(module: number): Promise<{ uri: string; how: string }> {
+  const asset = Asset.fromModule(module);
   if (Platform.OS === 'android' && !(asset.uri || '').includes(':')) {
-    return { uri: getAndroidResourceIdentifier(getAssetByID(VOICE_ASSETS[id])), how: 'resource' };
+    return { uri: getAndroidResourceIdentifier(getAssetByID(module)), how: 'resource' };
   }
   await asset.downloadAsync();
   return { uri: asset.localUri ?? asset.uri, how: 'download' };
@@ -54,7 +54,7 @@ export async function resolveInductionVoiceClips(): Promise<InductionVoiceResolu
   const clips: InductionVoiceClip[] = [];
   for (const id of Object.values(INDUCTION_VOICE_CLIP_IDS)) {
     try {
-      const { uri, how } = await clipLocation(id);
+      const { uri, how } = await bundledClipLocation(VOICE_ASSETS[id]);
       if (!uri) return { clips: null, failure: `${id}: no uri (${how})` };
       clips.push({ id, uri, gain: INDUCTION_VOICE_GAIN });
     } catch (error) {

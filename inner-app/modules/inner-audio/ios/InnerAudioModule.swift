@@ -7153,8 +7153,8 @@ final class MirrorGlass {
   static let glassLowHz = 440.0
   static let glassHighHz = 880.0
   static let ratios: [Double] = [1.0, 1.25, 1.5, 2.0, 2.5]
-  static let glassLowGain = 0.024
-  static let glassHighGain = 0.036
+  static let glassLowGain = 0.038
+  static let glassHighGain = 0.057
   static let slots = 4
   static let noteMinSeconds = 9.5
   static let noteSpreadSeconds = 2.5
@@ -7175,7 +7175,7 @@ final class MirrorGlass {
   static let chordSend = 0.8
   static let airSend = 0.3
   static let pingSlots = 4
-  static let pingGain = 0.02
+  static let pingGain = 0.032
   /// The one rule of attacks: only the short undertone ding may begin quickly. Every other tone (the bowed notes, the long
   /// rings, and the arrival swell, whose levels the journey ramps) has a long lead in and a long fall, so nothing in the
   /// Mirror is ever struck.

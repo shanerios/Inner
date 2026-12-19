@@ -88,6 +88,6 @@ describe('The Induction voice', () => {
     expect(module).toContain('context.resources.getIdentifier(clip.uri, "raw", context.packageName)');
     const loader = fs.readFileSync(path.join(ROOT, 'core/audio/inductionVoice.ts'), 'utf8');
     expect(loader).toContain("Platform.OS === 'android' && !(asset.uri || '').includes(':')");
-    expect(loader).toContain('getAndroidResourceIdentifier(getAssetByID(VOICE_ASSETS[id]))');
+    expect(loader).toContain('getAndroidResourceIdentifier(getAssetByID(module))');
   });
 });
