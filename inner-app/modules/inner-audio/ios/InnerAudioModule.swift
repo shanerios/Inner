@@ -36,7 +36,8 @@ struct AudioConfigRecord: Record {
   @Field var mirrorChord = 0.0
   @Field var mirrorAir = 0.0
   @Field var mirrorAnchor = 0.0
-  @Field var mirrorAnchorEveryS = 0.0
+  @Field var mirrorAnchorMinS = 0.0
+  @Field var mirrorAnchorMaxS = 0.0
   @Field var harmonicTranslation = 0.0
   @Field var templeGain = 0.0
   @Field var templeIntensity = 0.5
@@ -161,7 +162,8 @@ private struct Parameters {
   var mirrorChord = 0.0
   var mirrorAir = 0.0
   var mirrorAnchor = 0.0
-  var mirrorAnchorEveryS = 0.0
+  var mirrorAnchorMinS = 0.0
+  var mirrorAnchorMaxS = 0.0
   var harmonicTranslation = 0.0
   var templeGain = 0.0
   var templeIntensity = 0.5
@@ -1682,7 +1684,7 @@ final class ProceduralAudioEngine: NSObject {
       let leftEntrainment = binauralStack.left * binauralLevel * spatialRoom * privateOutputMix + speakerPulse * (1 - privateOutputMix)
       let rightEntrainment = binauralStack.right * binauralLevel * spatialRoom * privateOutputMix + speakerPulse * (1 - privateOutputMix)
       mirrorGlass.render(sampleRate: sampleRate, glassLow: target.mirrorGlassLow, glassHigh: target.mirrorGlassHigh, chord: target.mirrorChord, air: target.mirrorAir, breath: binauralBreath.gain)
-      mirrorAnchor.render(sampleRate: sampleRate, level: target.mirrorAnchor, everySeconds: target.mirrorAnchorEveryS, salience: worldSalience, walk: mirrorWalk)
+      mirrorAnchor.render(sampleRate: sampleRate, level: target.mirrorAnchor, minSeconds: target.mirrorAnchorMinS, maxSeconds: target.mirrorAnchorMaxS, salience: worldSalience, walk: mirrorWalk)
       mirrorWalk.render(sampleRate: sampleRate)
       mirrorRoom.render(sampleRate: sampleRate, inLeft: mirrorGlass.sendLeft + mirrorWalk.sendLeft, inRight: mirrorGlass.sendRight + mirrorWalk.sendRight)
       let thresholdDepth = threshold?.depth ?? 0
@@ -2505,7 +2507,8 @@ final class ProceduralAudioEngine: NSObject {
       mirrorChord: clamp(raw.mirrorChord, 0, 1),
       mirrorAir: clamp(raw.mirrorAir, 0, 1),
       mirrorAnchor: clamp(raw.mirrorAnchor, 0, 1),
-      mirrorAnchorEveryS: clamp(raw.mirrorAnchorEveryS, 0, 3600),
+      mirrorAnchorMinS: clamp(raw.mirrorAnchorMinS, 0, 7200),
+      mirrorAnchorMaxS: clamp(raw.mirrorAnchorMaxS, 0, 7200),
       harmonicTranslation: clamp(raw.harmonicTranslation, 0, 1),
       templeGain: clamp(raw.templeGain, 0, 1),
       templeIntensity: clamp(raw.templeIntensity, 0, 1),
@@ -2647,7 +2650,8 @@ final class ProceduralAudioEngine: NSObject {
       mirrorAir: lerp(from.mirrorAir, to.mirrorAir),
       mirrorAnchor: lerp(from.mirrorAnchor, to.mirrorAnchor),
       // The gap is a setting, not a level: a world that has none takes the other stage's, so a fade never passes through a rapid one.
-      mirrorAnchorEveryS: from.mirrorAnchorEveryS <= 0 ? to.mirrorAnchorEveryS : (to.mirrorAnchorEveryS <= 0 ? from.mirrorAnchorEveryS : lerp(from.mirrorAnchorEveryS, to.mirrorAnchorEveryS)),
+      mirrorAnchorMinS: from.mirrorAnchorMinS <= 0 ? to.mirrorAnchorMinS : (to.mirrorAnchorMinS <= 0 ? from.mirrorAnchorMinS : lerp(from.mirrorAnchorMinS, to.mirrorAnchorMinS)),
+      mirrorAnchorMaxS: from.mirrorAnchorMaxS <= 0 ? to.mirrorAnchorMaxS : (to.mirrorAnchorMaxS <= 0 ? from.mirrorAnchorMaxS : lerp(from.mirrorAnchorMaxS, to.mirrorAnchorMaxS)),
       harmonicTranslation: lerp(from.harmonicTranslation, to.harmonicTranslation),
       templeGain: lerp(from.templeGain, to.templeGain),
       templeIntensity: lerp(from.templeIntensity, to.templeIntensity),
@@ -7841,9 +7845,6 @@ final class MirrorAnchor {
   static let reserveSeconds = 12.5
   static let recoverySeconds = 6.0
   static let salience = 0.5
-  static let gapMinScale = 0.8
-  static let gapSpreadScale = 0.4
-  static let firstGapScale = 0.35
   static let pitches: [Double] = [220.0, 275.0, 330.0]
 
   private var rng: UInt64 = 1
@@ -7863,14 +7864,14 @@ final class MirrorAnchor {
     return Double(rng >> 11) / 9007199254740992.0
   }
 
-  func render(sampleRate: Double, level: Double, everySeconds: Double, salience: WorldSalienceScheduler, walk: MirrorWalk) {
-    if level <= 0 || everySeconds <= 0 {
+  func render(sampleRate: Double, level: Double, minSeconds: Double, maxSeconds: Double, salience: WorldSalienceScheduler, walk: MirrorWalk) {
+    if level <= 0 || minSeconds <= 0 {
       armed = false
       return
     }
     if !armed {
       armed = true
-      framesLeft = everySeconds * Self.firstGapScale * sampleRate
+      framesLeft = minSeconds * sampleRate
     }
     if framesLeft > 0 {
       framesLeft -= 1.0
@@ -7879,6 +7880,6 @@ final class MirrorAnchor {
     if walk.active || !salience.reserve(salience: Self.salience, durationSeconds: Self.reserveSeconds, recoverySeconds: Self.recoverySeconds) { return }
     let index = min(Self.pitches.count - 1, max(0, Int(nextUnit() * Double(Self.pitches.count))))
     walk.trigger(shape: MirrorWalk.kindSmall, pitchHz: Self.pitches[index], gainScale: level, swellSeconds: Self.swellSeconds)
-    framesLeft = everySeconds * (Self.gapMinScale + Self.gapSpreadScale * nextUnit()) * sampleRate
+    framesLeft = (minSeconds + max(0.0, maxSeconds - minSeconds) * nextUnit()) * sampleRate
   }
 }

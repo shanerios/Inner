@@ -70,7 +70,8 @@ internal data class AudioParameters(
   var mirrorChord: Double = 0.0,
   var mirrorAir: Double = 0.0,
   var mirrorAnchor: Double = 0.0,
-  var mirrorAnchorEveryS: Double = 0.0,
+  var mirrorAnchorMinS: Double = 0.0,
+  var mirrorAnchorMaxS: Double = 0.0,
   var sleepEndMs: Double? = null,
 ) {
   fun setFrom(other: AudioParameters) {
@@ -115,7 +116,8 @@ internal data class AudioParameters(
     mirrorChord = other.mirrorChord
     mirrorAir = other.mirrorAir
     mirrorAnchor = other.mirrorAnchor
-    mirrorAnchorEveryS = other.mirrorAnchorEveryS
+    mirrorAnchorMinS = other.mirrorAnchorMinS
+    mirrorAnchorMaxS = other.mirrorAnchorMaxS
     sleepEndMs = other.sleepEndMs
   }
 }
@@ -1311,7 +1313,7 @@ object ProceduralAudioEngine {
       val leftEntrainment = binauralStack.left * binauralLevel * spatialRoom * privateOutputMix + speakerPulse * (1 - privateOutputMix)
       val rightEntrainment = binauralStack.right * binauralLevel * spatialRoom * privateOutputMix + speakerPulse * (1 - privateOutputMix)
       mirrorGlass.render(sampleRate, target.mirrorGlassLow, target.mirrorGlassHigh, target.mirrorChord, target.mirrorAir, binauralBreath.gain)
-      mirrorAnchor.render(sampleRate, target.mirrorAnchor, target.mirrorAnchorEveryS, worldSalience, mirrorWalk)
+      mirrorAnchor.render(sampleRate, target.mirrorAnchor, target.mirrorAnchorMinS, target.mirrorAnchorMaxS, worldSalience, mirrorWalk)
       mirrorWalk.render(sampleRate)
       mirrorRoom.render(sampleRate, mirrorGlass.sendLeft + mirrorWalk.sendLeft, mirrorGlass.sendRight + mirrorWalk.sendRight)
       val thresholdDepth = threshold?.depth ?: 0.0
@@ -2193,7 +2195,8 @@ object ProceduralAudioEngine {
       mirrorChord = clamp(raw.mirrorChord, 0.0, 1.0),
       mirrorAir = clamp(raw.mirrorAir, 0.0, 1.0),
       mirrorAnchor = clamp(raw.mirrorAnchor, 0.0, 1.0),
-      mirrorAnchorEveryS = clamp(raw.mirrorAnchorEveryS, 0.0, 3600.0),
+      mirrorAnchorMinS = clamp(raw.mirrorAnchorMinS, 0.0, 7200.0),
+      mirrorAnchorMaxS = clamp(raw.mirrorAnchorMaxS, 0.0, 7200.0),
       sleepEndMs = sleepEndMs,
     )
   }
@@ -2329,8 +2332,9 @@ object ProceduralAudioEngine {
     output.mirrorChord = lerp(from.mirrorChord, to.mirrorChord)
     output.mirrorAir = lerp(from.mirrorAir, to.mirrorAir)
     output.mirrorAnchor = lerp(from.mirrorAnchor, to.mirrorAnchor)
-    // The gap is a setting, not a level: a world that has none takes the other stage's, so a fade never passes through a rapid one.
-    output.mirrorAnchorEveryS = if (from.mirrorAnchorEveryS <= 0.0) to.mirrorAnchorEveryS else if (to.mirrorAnchorEveryS <= 0.0) from.mirrorAnchorEveryS else lerp(from.mirrorAnchorEveryS, to.mirrorAnchorEveryS)
+    // A gap is a setting, not a level: a world that has none takes the other stage's, so a fade never passes through a rapid one.
+    output.mirrorAnchorMinS = if (from.mirrorAnchorMinS <= 0.0) to.mirrorAnchorMinS else if (to.mirrorAnchorMinS <= 0.0) from.mirrorAnchorMinS else lerp(from.mirrorAnchorMinS, to.mirrorAnchorMinS)
+    output.mirrorAnchorMaxS = if (from.mirrorAnchorMaxS <= 0.0) to.mirrorAnchorMaxS else if (to.mirrorAnchorMaxS <= 0.0) from.mirrorAnchorMaxS else lerp(from.mirrorAnchorMaxS, to.mirrorAnchorMaxS)
     // 0 means "not set": a stage that has no second stack yet takes the next stage's, so the carrier never glides up from 0 Hz.
     output.binauralArrivalCarrierHz = if (from.binauralArrivalCarrierHz <= 0.0) to.binauralArrivalCarrierHz else if (to.binauralArrivalCarrierHz <= 0.0) from.binauralArrivalCarrierHz else lerp(from.binauralArrivalCarrierHz, to.binauralArrivalCarrierHz)
     output.binauralArrivalDeltaHz = if (from.binauralArrivalDeltaHz <= 0.0) to.binauralArrivalDeltaHz else if (to.binauralArrivalDeltaHz <= 0.0) from.binauralArrivalDeltaHz else lerp(from.binauralArrivalDeltaHz, to.binauralArrivalDeltaHz)

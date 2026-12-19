@@ -76,7 +76,8 @@ class OvernightFullNightTest {
     mirrorChord = json.optDouble("mirrorChord", 0.0)
     mirrorAir = json.optDouble("mirrorAir", 0.0)
     mirrorAnchor = json.optDouble("mirrorAnchor", 0.0)
-    mirrorAnchorEveryS = json.optDouble("mirrorAnchorEveryS", 0.0)
+    mirrorAnchorMinS = json.optDouble("mirrorAnchorMinS", 0.0)
+    mirrorAnchorMaxS = json.optDouble("mirrorAnchorMaxS", 0.0)
   }
 
   private fun timelineFrom(fixture: JSONObject): AudioTimelineRecord = AudioTimelineRecord().apply {
@@ -182,7 +183,7 @@ class OvernightFullNightTest {
       fixtureFileName = "overnight-mirror-gentle-bell-fixture.json",
       tag = "mirror-night",
       checkpointSessionId = "mirror-night",
-      authoredStages = 14, // the first sleep stage is longer than four hours, so it is authored in two
+      authoredStages = 15, // the first sleep phase is cut at one hour and four hours of sleep
     )
   }
 

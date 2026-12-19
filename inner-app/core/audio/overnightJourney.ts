@@ -1,6 +1,6 @@
 import { FACTORY_AUDIO_JOURNEYS, type FactoryAudioJourney } from './factoryJourneys';
 import { identityPatch } from './identityArc';
-import { mirrorLevelsSaid, mirrorPatch } from './mirrorNight';
+import { MIRROR_SLEEP_MINUTES, mirrorLevelsSaid, mirrorPatch, mirrorSleepStage } from './mirrorNight';
 import { binauralForWorld, noiseForWorld } from './worldProfiles';
 import { toneGainForEnvironment } from './config';
 import { SILENT_BED, type CompiledOvernightProtocol } from './overnightProtocol';
@@ -30,16 +30,31 @@ export function overnightJourney(
   const gain = feel === 'immersive' ? 0.2 : feel === 'deep' ? 0.16 : 0.12;
   const preparationDurationMs = base.timeline.stages.reduce((total, stage) => total + stage.durationMs, 0);
   const maxNativeStageMs = 4 * 60 * 60_000;
+  const mirror = environment === 'mirror';
+  // The Mirror's sleep is staged by how long it has lasted, counted from the end of the descent.
+  const sleepBeginsMs = protocol.phases.find(phase => phase.kind === 'descent')?.endsAtMs ?? 0;
   const overnightStages = protocol.phases
     .filter(phase => phase.kind !== 'preparation')
     .flatMap(phase => {
       const backgroundDuckGain = phase.events
         ?.flatMap(event => event.actions)
         .find(action => action.kind === 'duckAudio')?.gain ?? 1;
-      const chunkCount = Math.ceil(phase.durationMs / maxNativeStageMs);
-      return Array.from({ length: chunkCount }, (_, index) => {
-        const chunkStartMs = index * maxNativeStageMs;
-        const durationMs = Math.min(maxNativeStageMs, phase.durationMs - index * maxNativeStageMs);
+      // Native stages are at most four hours; the Mirror also cuts its long sleep where its night changes.
+      const cuts = new Set<number>();
+      for (let at = maxNativeStageMs; at < phase.durationMs; at += maxNativeStageMs) cuts.add(at);
+      if (mirror && phase.kind === 'sleepProtection') {
+        for (const minutes of [MIRROR_SLEEP_MINUTES.early, MIRROR_SLEEP_MINUTES.late]) {
+          const at = sleepBeginsMs + minutes * 60_000 - phase.startsAtMs;
+          if (at > 0 && at < phase.durationMs) cuts.add(at);
+        }
+      }
+      const edges = [0, ...[...cuts].sort((a, b) => a - b), phase.durationMs];
+      return edges.slice(0, -1).map((chunkStartMs, index) => {
+        const durationMs = edges[index + 1] - chunkStartMs;
+        const mirrorStage = !mirror ? undefined
+          : phase.kind === 'descent' ? 'descent' as const
+          : phase.kind === 'return' ? undefined
+          : mirrorSleepStage((phase.startsAtMs + chunkStartMs - sleepBeginsMs) / 60_000);
         return {
           id: `overnight-${phase.id}-${index + 1}`,
           label: phase.label,
@@ -50,7 +65,9 @@ export function overnightJourney(
               ? { ...phase.audioConfig, masterGain: phase.audioConfig.masterGain * backgroundDuckGain }
               : phase.audioConfig),
             // A level left out of a normalised config means "keep the last stage's", so the Mirror says its zeros aloud.
-            ...(environment === 'mirror' ? mirrorLevelsSaid(phase.audioConfig) : {}),
+            ...(mirror ? mirrorLevelsSaid(phase.audioConfig) : {}),
+            ...(mirrorStage ? mirrorPatch(environment, mirrorStage, phase.audioConfig.noiseGain) : {}),
+            ...(mirror && phase.kind === 'return' ? { mirrorAnchor: 0 } : {}),
           },
           spatialEvents: protocol.events
             .filter(event => event.phaseId === phase.id)
