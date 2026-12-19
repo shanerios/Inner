@@ -37,6 +37,10 @@ import { INNER_LAB_BUILD } from '../core/innerLab';
 import { startBedsideMotionRecording } from '../core/bedsideMotionSensor';
 import { resolveVoiceClips } from '../core/audio/voiceClips';
 import { resolveInductionVoiceClips } from '../core/audio/inductionVoice';
+import { resolveMirrorIntroVoiceClips } from '../core/audio/mirrorIntroVoice';
+import { MIRROR_INTRO_JOURNEY_ID } from '../core/audio/mirrorIntroJourney';
+import { advanceIntroStatus, getIntroState } from '../core/introState';
+import { trackIntroCompleted, trackIntroLeftEarly, trackIntroStarted } from '../core/introAnalytics';
 import { markRecurringSignalPracticeCompleted } from '../core/recurringDreamSignals';
 import { INDUCTION_JOURNEY_ID } from '../core/audio/inductionJourney';
 import { advanceInductionStatus, getInductionState } from '../core/inductionState';
@@ -85,6 +89,7 @@ export default function LucidJourneyPlayerScreen() {
   const cueTrainingCompletedRef = useRef(false);
   const recognitionSignalIdRef = useRef<RecognitionSignalId | null>(null);
   const inductionStartedRef = useRef(false);
+  const introStartedRef = useRef(false);
   const memorySessionIdRef = useRef<string | null>(null);
   const memoryFinishedRef = useRef(false);
   const stopMotionRef = useRef<(() => Promise<void>) | null>(null);
@@ -134,6 +139,7 @@ export default function LucidJourneyPlayerScreen() {
     cueTrainingCompletedRef.current = false;
     recognitionSignalIdRef.current = null;
     inductionStartedRef.current = false;
+    introStartedRef.current = false;
     setPlaybackPaused(false);
 
     const traceStart = (step: string, message?: string) => {
@@ -170,11 +176,30 @@ export default function LucidJourneyPlayerScreen() {
     // The Induction is answered by playing it: begun once audio is confirmed, completed at its end. Only the status and
     // how far they got are kept or sent.
     const noteInductionStarted = () => {
+      if (journey.id === MIRROR_INTRO_JOURNEY_ID && !introStartedRef.current) {
+        introStartedRef.current = true;
+        void advanceIntroStatus('started').then(state => trackIntroStarted(state.entry)).catch(() => {});
+        return;
+      }
       if (journey.id !== INDUCTION_JOURNEY_ID || inductionStartedRef.current) return;
       inductionStartedRef.current = true;
       void advanceInductionStatus('started').then(state => trackInductionStarted(state.entry)).catch(() => {});
     };
     const noteInductionEnded = (outcome: 'completed' | 'user_stopped' | 'failed', positionMs: number) => {
+      if (journey.id === MIRROR_INTRO_JOURNEY_ID) {
+        if (!introStartedRef.current || outcome === 'failed') return;
+        const introMs = journey.timeline.stages.reduce((total, stage) => total + stage.durationMs, 0);
+        void (async () => {
+          if (outcome === 'completed') {
+            const state = await advanceIntroStatus('completed');
+            trackIntroCompleted(state.entry, introMs / 1000);
+          } else {
+            const state = await getIntroState();
+            trackIntroLeftEarly(state.entry, introMs > 0 ? (positionMs / introMs) * 100 : 0);
+          }
+        })().catch(() => {});
+        return;
+      }
       if (journey.id !== INDUCTION_JOURNEY_ID || !inductionStartedRef.current || outcome === 'failed') return;
       const totalMs = journey.timeline.stages.reduce((total, stage) => total + stage.durationMs, 0);
       void (async () => {
@@ -430,6 +455,23 @@ export default function LucidJourneyPlayerScreen() {
             });
           } else {
             void recordJourneyMemoryEvent(memorySession.id, { type: 'voice_clip_missing', positionMs: 0, reason: 'clips_unavailable', message: inductionVoice.failure });
+          }
+        }
+        // The introduction's six lines ship in the app too, and play the same way, or the journey plays on its own sound
+        // and on-screen words.
+        if (journey.id === MIRROR_INTRO_JOURNEY_ID) {
+          const introVoice = await resolveMirrorIntroVoiceClips();
+          if (introVoice.clips) {
+            await session.setVoiceClips(introVoice.clips).catch(error => {
+              void recordJourneyMemoryEvent(memorySession.id, {
+                type: 'voice_clip_missing',
+                positionMs: 0,
+                reason: 'set_failed',
+                message: String((error as Error)?.message ?? error).slice(0, 120),
+              });
+            });
+          } else {
+            void recordJourneyMemoryEvent(memorySession.id, { type: 'voice_clip_missing', positionMs: 0, reason: 'clips_unavailable', message: introVoice.failure });
           }
         }
         traceStart('signal_ready');

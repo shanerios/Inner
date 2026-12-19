@@ -50,7 +50,10 @@ import ReviewPromptModal from '../components/ReviewPromptModal';
 import MorningReturnCard from '../components/MorningReturnCard';
 import TonightRecommendationCard from '../components/TonightRecommendationCard';
 import InductionCard from '../components/InductionCard';
-import InductionWelcome from '../components/InductionWelcome';
+import IntroWelcome from '../components/IntroWelcome';
+import { MIRROR_INTRO_JOURNEY } from '../core/audio/mirrorIntroJourney';
+import { advanceIntroStatus, EMPTY_INTRO_STATE, getIntroState, introOffered, recordIntroEntry, type IntroState } from '../core/introState';
+import { trackIntroListenPressed, trackIntroOffered, trackIntroSkipped } from '../core/introAnalytics';
 import { INDUCTION_JOURNEY } from '../core/audio/inductionJourney';
 import {
   advanceInductionStatus,
@@ -65,7 +68,6 @@ import {
   trackInductionDismissed,
   trackInductionListenPressed,
   trackInductionOffered,
-  trackInductionSkipped,
   type InductionSurface,
 } from '../core/inductionAnalytics';
 import ActiveExperimentHomeCard from '../components/ActiveExperimentHomeCard';
@@ -971,35 +973,46 @@ const loop = Animated.loop(
   // offer. Someone who has been using Inner gets the card.
   const [inductionState, setInductionState] = React.useState<InductionState>(EMPTY_INDUCTION_STATE);
   const [inductionLoaded, setInductionLoaded] = React.useState(false);
+  // The first welcome offers the 48-second introduction and mentions The Induction as the longer one. Once the
+  // introduction has been heard (or begun), a new visitor is offered The Induction once, as the card.
+  const [introState, setIntroState] = React.useState<IntroState>(EMPTY_INTRO_STATE);
   useFocusEffect(useCallback(() => {
     let active = true;
     (async () => {
-      const state = await getInductionState();
+      const [state, intro] = await Promise.all([getInductionState(), getIntroState()]);
       if (!active) return;
       setInductionState(state);
+      setIntroState(intro);
       setInductionLoaded(true);
     })();
     return () => { active = false; };
   }, []));
-  const inductionVisibleOffer = inductionLoaded && !homeWalkthroughLoading
+  const rawInductionOffer = inductionLoaded && !homeWalkthroughLoading
     ? inductionOffer(inductionState, shouldShowHomeHelper)
     : 'none';
-  // Until the Induction's state is known the tour cannot start, so it never races ahead of the offer.
-  const inductionHoldsTheTour = !inductionLoaded || inductionHoldsTour(inductionState, shouldShowHomeHelper);
+  const introWelcomePending = rawInductionOffer === 'welcome' && introOffered(introState);
+  const inductionVisibleOffer = rawInductionOffer === 'welcome' && !introWelcomePending ? 'quiet' : rawInductionOffer;
+  // Until the saved state is known the tour cannot start, so it never races ahead of the offer.
+  const inductionHoldsTheTour = !inductionLoaded || (inductionHoldsTour(inductionState, shouldShowHomeHelper) && introOffered(introState));
   // The welcome never shares the screen with the tour, and the card steps aside while the tour runs.
-  const inductionWelcomeVisible = inductionVisibleOffer === 'welcome' && !tourRunning;
+  const introWelcomeVisible = introWelcomePending && !tourRunning;
   const inductionCardVisible = inductionVisibleOffer === 'quiet' && !tourRunning;
   // Height of whichever card is showing above the orb; used to fit it above the Guardians sigil on any screen.
   const [topCardHeight, setTopCardHeight] = React.useState(0);
   const inductionOfferedSurfaceRef = React.useRef<InductionSurface | null>(null);
   useEffect(() => {
-    const surface: InductionSurface | null = inductionWelcomeVisible ? 'welcome' : inductionCardVisible ? 'card' : null;
-    if (!surface || inductionOfferedSurfaceRef.current === surface) return;
-    inductionOfferedSurfaceRef.current = surface;
-    const entry = inductionState.entry ?? (surface === 'welcome' ? 'new' : 'returning');
-    trackInductionOffered(entry, surface);
+    if (introWelcomeVisible && inductionOfferedSurfaceRef.current !== 'welcome') {
+      inductionOfferedSurfaceRef.current = 'welcome';
+      trackIntroOffered('new');
+      void recordIntroEntry('new').then(setIntroState);
+      return;
+    }
+    if (!inductionCardVisible || inductionOfferedSurfaceRef.current === 'card') return;
+    inductionOfferedSurfaceRef.current = 'card';
+    const entry = inductionState.entry ?? (introState.entry === 'new' ? 'new' : 'returning');
+    trackInductionOffered(entry, 'card');
     void recordInductionEntry(entry).then(setInductionState);
-  }, [inductionWelcomeVisible, inductionCardVisible, inductionState.entry]);
+  }, [introWelcomeVisible, inductionCardVisible, inductionState.entry, introState.entry]);
 
   // Show tour on first launch, but only after the daily check-in has cleared and the Induction has been answered
   useEffect(() => {
@@ -1365,12 +1378,26 @@ const loop = Animated.loop(
     }
   }, [inductionState.entry, navigation, tourRunning]);
 
-  // Skipping the welcome ends the offer and lets the tour begin. The Induction stays in Lucid Journeys.
-  const handleSkipInduction = useCallback(async () => {
+  // Begins the introduction only because the person chose to; nothing here starts audio by itself.
+  const handleListenIntro = useCallback(async () => {
+    if (tourRunning || startingRef.current) return;
+    startingRef.current = true;
     try { await Haptics.selectionAsync(); } catch {}
-    trackInductionSkipped(inductionState.entry ?? 'new');
+    try {
+      trackIntroListenPressed(introState.entry ?? 'new');
+      navigation.navigate('LucidJourneyPlayer', { journey: MIRROR_INTRO_JOURNEY, playbackKind: 'factory' });
+    } finally {
+      setTimeout(() => { startingRef.current = false; }, 1000);
+    }
+  }, [introState.entry, navigation, tourRunning]);
+
+  // Skipping the welcome ends both offers and lets the tour begin. The Induction stays in Lucid Journeys.
+  const handleSkipIntro = useCallback(async () => {
+    try { await Haptics.selectionAsync(); } catch {}
+    trackIntroSkipped(introState.entry ?? 'new');
+    setIntroState(await advanceIntroStatus('skipped'));
     setInductionState(await advanceInductionStatus('skipped'));
-  }, [inductionState.entry]);
+  }, [introState.entry]);
 
   // Letting the card go is the last answer: it is not offered again.
   const handleDismissInduction = useCallback(async () => {
@@ -4296,17 +4323,17 @@ const openInnerFlame = useCallback(async () => {
           </View>
         </View>
       </Modal>
-      {/* The first welcome: a veil over Home with the orb in its place, offering The Induction */}
-      {inductionWelcomeVisible ? (
-        <InductionWelcome
+      {/* The first welcome: a veil over Home with the orb in its place, offering the introduction and mentioning The Induction */}
+      {introWelcomeVisible ? (
+        <IntroWelcome
           orbSource={activeOrbSrc}
           orbLeft={ORB_LEFT}
           orbTop={ORB_TOP}
           orbSize={ORB_WIDTH}
           topInset={insets.top}
           bottomInset={insets.bottom}
-          onListen={() => { void handleListenInduction('welcome'); }}
-          onSkip={() => { void handleSkipInduction(); }}
+          onListen={() => { void handleListenIntro(); }}
+          onSkip={() => { void handleSkipIntro(); }}
         />
       ) : null}
       {/* Settings + Privacy + Clear Cache */}

@@ -170,10 +170,10 @@ const stages = (): AudioJourneyStage[] => {
 
 export const MIRROR_INTRO_JOURNEY: FactoryAudioJourney = {
   id: MIRROR_INTRO_JOURNEY_ID,
-  title: 'Inner',
-  subtitle: 'An introduction',
+  title: 'Introduction',
+  subtitle: 'A first moment with Inner',
   durationLabel: '48 sec · Introduction',
-  summary: 'Forty-eight seconds, through a mirror. Best with headphones.',
+  summary: 'Forty-eight seconds, through a mirror. For a longer, more immersive introduction, begin The Induction. Best with headphones.',
   fixedRecognitionSignalId: MIRROR_INTRO_SIGNAL_ID,
   timeline: {
     id: MIRROR_INTRO_JOURNEY_ID,

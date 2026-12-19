@@ -19,6 +19,7 @@ import {
 } from '../core/audio';
 import { Typography } from '../core/typography';
 import { INDUCTION_JOURNEY, INDUCTION_JOURNEY_ID } from '../core/audio/inductionJourney';
+import { MIRROR_INTRO_JOURNEY, MIRROR_INTRO_JOURNEY_ID } from '../core/audio/mirrorIntroJourney';
 import { openPaywall } from '../src/core/subscriptions/paywallController';
 import { resolveMembership } from '../src/core/subscriptions/membership';
 import {
@@ -137,7 +138,9 @@ export default function LucidJourneysScreen() {
       'LucidJourneyPlayer',
       journeyId === INDUCTION_JOURNEY_ID
         ? { journey: INDUCTION_JOURNEY, playbackKind: 'factory' }
-        : { journeyId, playbackKind: 'factory' },
+        : journeyId === MIRROR_INTRO_JOURNEY_ID
+          ? { journey: MIRROR_INTRO_JOURNEY, playbackKind: 'factory' }
+          : { journeyId, playbackKind: 'factory' },
     );
   };
   const beginSaved = (journey: SavedPersonalizedJourney) =>
@@ -535,6 +538,7 @@ export default function LucidJourneysScreen() {
         keyboardShouldPersistTaps="handled"
       >
         <View style={[styles.cards, Platform.OS === 'android' && styles.androidCards]}>
+          {renderJourney(MIRROR_INTRO_JOURNEY)}
           {renderJourney(INDUCTION_JOURNEY)}
           <View style={styles.practices}>
             <Pressable

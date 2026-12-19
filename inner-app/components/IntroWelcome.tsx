@@ -14,10 +14,10 @@ type Props = {
 };
 
 /**
- * The first welcome: a dark veil over Home, the orb in its place, and an offer of The Induction. It never starts
- * audio itself; Listen is a choice, and Skip ends the offer.
+ * The first welcome: a dark veil over Home, the orb in its place, and an offer of the 48-second introduction, with
+ * a mention of The Induction as the longer one. It never starts audio itself; Listen is a choice, and Skip ends the offer.
  */
-export default function InductionWelcome({ orbSource, orbLeft, orbTop, orbSize, topInset, bottomInset, onListen, onSkip }: Props) {
+export default function IntroWelcome({ orbSource, orbLeft, orbTop, orbSize, topInset, bottomInset, onListen, onSkip }: Props) {
   const fade = useRef(new Animated.Value(0)).current;
   const breathe = useRef(new Animated.Value(0)).current;
 
@@ -40,9 +40,8 @@ export default function InductionWelcome({ orbSource, orbLeft, orbTop, orbSize, 
       <View style={[styles.copy, { paddingTop: topInset + 36 }]}>
         <Text style={styles.title} accessibilityRole="header">Welcome to Inner</Text>
         <Text style={styles.body}>
-          If you're unsure where to begin, a good starting point is The Induction: six minutes that show what Inner is about.
+          If you're unsure where to begin, a good starting point is a short introduction: forty-eight seconds that show what Inner is about.
         </Text>
-        <Text style={styles.hint}>Headphones are suggested for the best experience, but they're optional.</Text>
       </View>
 
       <Animated.Image
@@ -61,13 +60,18 @@ export default function InductionWelcome({ orbSource, orbLeft, orbTop, orbSize, 
       />
 
       <View style={[styles.actions, { paddingBottom: bottomInset + 40 }]}>
+        <Text style={[styles.more, styles.lower]}>
+          When you want more, The Induction is a longer, more immersive introduction to Inner. You'll find it in Lucid Journeys.
+        </Text>
+        <Text style={[styles.hint, styles.lower]}>Headphones are suggested for the best experience, but they're optional.</Text>
+        <View style={styles.gap} />
         <Pressable
           onPress={onListen}
           accessibilityRole="button"
-          accessibilityLabel="Listen to The Induction"
+          accessibilityLabel="Listen to the introduction, 48 seconds"
           style={({ pressed }) => [styles.listen, pressed && styles.listenPressed]}
         >
-          <Text style={styles.listenText}>Listen</Text>
+          <Text style={styles.listenText}>Listen · 48 sec</Text>
         </Pressable>
         <Pressable
           onPress={onSkip}
@@ -94,8 +98,11 @@ const styles = StyleSheet.create({
   copy: { paddingHorizontal: 32, alignItems: 'center' },
   title: { color: '#F2EDF9', fontFamily: 'CalSans-SemiBold', fontSize: 26, textAlign: 'center' },
   body: { color: '#DCD5F0', fontFamily: 'Inter-ExtraLight', fontSize: 15, lineHeight: 23, textAlign: 'center', marginTop: 14 },
+  more: { color: 'rgba(207,195,224,0.86)', fontFamily: 'Inter-ExtraLight', fontSize: 13, lineHeight: 20, textAlign: 'center', marginTop: 16 },
   hint: { color: 'rgba(207,195,224,0.72)', fontFamily: 'Inter-ExtraLight', fontSize: 12, lineHeight: 18, textAlign: 'center', marginTop: 12 },
-  actions: { alignItems: 'center' },
+  actions: { alignItems: 'center', paddingHorizontal: 32 },
+  lower: { maxWidth: 420 },
+  gap: { height: 24 },
   listen: {
     minWidth: 180,
     paddingVertical: 14,
