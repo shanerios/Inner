@@ -7,6 +7,7 @@ This is the working release-notes ledger for Inner. Add user-visible improvement
 Current production baseline: Inner 3.6 · Android version code 73 live · iOS build 2089 in App Store review
 
 - The Induction is now offered only until you answer: skipping it or starting it means it no longer returns as a card on Home. It is still available in Lucid Journeys.
+- A new 48-second introduction to Inner, with a spoken voice and sound that steps through a mirror. New visitors are offered it in the first welcome, which also points to The Induction as the longer, more immersive introduction. It is listed in Lucid Journeys above The Induction.
 
 ## Inner 3.6.1 — iOS build 2091 · Android version code 74
 
