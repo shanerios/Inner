@@ -1,7 +1,7 @@
 // Places the splash orb and wordmark on the artwork itself. The intro video and final frame are
 // drawn with "cover", so anything positioned by screen percentage drifts from the art per device.
 
-/** assets/images/final-frame.png and the painted orb inside it, in image pixels. */
+/** assets/images/final-frame.webp and the painted orb inside it, in image pixels. */
 const ART_W = 1395;
 const ART_H = 2487;
 const ART_ORB_X = 706;

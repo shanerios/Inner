@@ -21,7 +21,7 @@ export default function LunarWhisperModal({ visible, phase, onClose, onReflect }
     <Modal visible={visible} transparent animationType="fade" onRequestClose={onClose}>
       <View style={styles.overlay}>
         <ImageBackground
-          source={require('../../assets/images/moon_modal.png')}
+          source={require('../../assets/images/moon_modal.webp')}
           style={styles.tabletContainer}
           imageStyle={styles.tabletImage}
         >
