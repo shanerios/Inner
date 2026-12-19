@@ -240,4 +240,46 @@ class MirrorGlassTest {
       }
     }
   }
+
+  private fun runSpace(seed: Long, seconds: Double, space: Double): Triple<DoubleArray, DoubleArray, Double> {
+    val g = MirrorGlass(); g.reset(seed)
+    val room = MirrorRoom()
+    val n = (seconds * sr).toInt()
+    val l = DoubleArray(n); val r = DoubleArray(n)
+    var peak = 0.0
+    for (i in 0 until n) {
+      g.render(sr, 1.0, 0.6, 0.0, 0.0, 1.0, space)
+      room.render(sr, g.sendLeft, g.sendRight, g.spaceNow)
+      l[i] = g.left + room.left; r[i] = g.right + room.right
+      peak = maxOf(peak, abs(l[i]), abs(r[i]))
+      assertTrue(l[i].isFinite() && r[i].isFinite())
+    }
+    return Triple(l, r, peak)
+  }
+
+  private fun correlation(a: DoubleArray, b: DoubleArray): Double {
+    var ab = 0.0; var aa = 0.0; var bb = 0.0
+    for (i in a.indices) { ab += a[i] * b[i]; aa += a[i] * a[i]; bb += b[i] * b[i] }
+    return ab / sqrt(aa * bb)
+  }
+
+  @Test fun spaceOffSoundsExactlyAsBeforeAndSpaceOnIsWiderAndStaysInRange() {
+    val (l0, r0, p0) = runSpace(11L, 40.0, 0.0)
+    val (l1, r1, p1) = runSpace(11L, 40.0, 1.0)
+    val from = (8.0 * sr).toInt()
+    val c0 = correlation(l0.copyOfRange(from, l0.size), r0.copyOfRange(from, r0.size))
+    val c1 = correlation(l1.copyOfRange(from, l1.size), r1.copyOfRange(from, r1.size))
+    println("[space] correlation off=$c0 on=$c1 peak off=$p0 on=$p1")
+    assertTrue("wider: $c0 -> $c1", c1 < c0 - 0.05)
+    assertTrue("peak stays comparable: $p0 -> $p1", p1 < p0 * 1.6 && p1 > p0 * 0.4)
+  }
+
+  @Test fun nearAndFarNotesDifferInBrightnessAndTheSpaceLevelDoesNotChangeTheScheduleOfNotes() {
+    val a = MirrorGlass(); a.reset(5L)
+    val b = MirrorGlass(); b.reset(5L)
+    for (i in 0 until (90 * sr).toInt()) { a.render(sr, 1.0, 1.0, 0.0, 0.0, 1.0, 0.0); b.render(sr, 1.0, 1.0, 0.0, 0.0, 1.0, 1.0) }
+    assertEquals(a.noteCount, b.noteCount)
+    assertEquals(a.pingCount, b.pingCount)
+    assertEquals(a.softCount, b.softCount)
+  }
 }

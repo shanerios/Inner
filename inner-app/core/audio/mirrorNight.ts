@@ -66,6 +66,7 @@ export function mirrorPatch(
     mirrorChord: 0,
     mirrorAir: 0,
     mirrorAnchor: night.anchor,
+    mirrorSpace: 1,
     mirrorAnchorMinS: night.anchorMinS,
     mirrorAnchorMaxS: night.anchorMaxS,
   };
@@ -82,5 +83,6 @@ export function mirrorLevelsSaid(config: ProceduralAudioPatch): ProceduralAudioP
     mirrorChord: config.mirrorChord ?? 0,
     mirrorAir: config.mirrorAir ?? 0,
     mirrorAnchor: config.mirrorAnchor ?? 0,
+    mirrorSpace: config.mirrorSpace ?? 0,
   };
 }

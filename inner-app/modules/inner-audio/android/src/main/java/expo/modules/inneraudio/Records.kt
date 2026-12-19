@@ -45,6 +45,7 @@ class AudioConfigRecord : Record {
   @Field var mirrorChord: Double = 0.0
   @Field var mirrorAir: Double = 0.0
   @Field var mirrorAnchor: Double = 0.0
+  @Field var mirrorSpace: Double = 0.0
   @Field var mirrorAnchorMinS: Double = 0.0
   @Field var mirrorAnchorMaxS: Double = 0.0
 }

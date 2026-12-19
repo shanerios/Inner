@@ -69,6 +69,7 @@ internal data class AudioParameters(
   var mirrorGlassHigh: Double = 0.0,
   var mirrorChord: Double = 0.0,
   var mirrorAir: Double = 0.0,
+  var mirrorSpace: Double = 0.0,
   var mirrorAnchor: Double = 0.0,
   var mirrorAnchorMinS: Double = 0.0,
   var mirrorAnchorMaxS: Double = 0.0,
@@ -115,6 +116,7 @@ internal data class AudioParameters(
     mirrorGlassHigh = other.mirrorGlassHigh
     mirrorChord = other.mirrorChord
     mirrorAir = other.mirrorAir
+    mirrorSpace = other.mirrorSpace
     mirrorAnchor = other.mirrorAnchor
     mirrorAnchorMinS = other.mirrorAnchorMinS
     mirrorAnchorMaxS = other.mirrorAnchorMaxS
@@ -1312,10 +1314,10 @@ object ProceduralAudioEngine {
       val speakerPulse = binauralStack.speaker * binauralLevel * spatialRoom
       val leftEntrainment = binauralStack.left * binauralLevel * spatialRoom * privateOutputMix + speakerPulse * (1 - privateOutputMix)
       val rightEntrainment = binauralStack.right * binauralLevel * spatialRoom * privateOutputMix + speakerPulse * (1 - privateOutputMix)
-      mirrorGlass.render(sampleRate, target.mirrorGlassLow, target.mirrorGlassHigh, target.mirrorChord, target.mirrorAir, binauralBreath.gain)
+      mirrorGlass.render(sampleRate, target.mirrorGlassLow, target.mirrorGlassHigh, target.mirrorChord, target.mirrorAir, binauralBreath.gain, target.mirrorSpace)
       mirrorAnchor.render(sampleRate, target.mirrorAnchor, target.mirrorAnchorMinS, target.mirrorAnchorMaxS, worldSalience, mirrorWalk)
       mirrorWalk.render(sampleRate)
-      mirrorRoom.render(sampleRate, mirrorGlass.sendLeft + mirrorWalk.sendLeft, mirrorGlass.sendRight + mirrorWalk.sendRight)
+      mirrorRoom.render(sampleRate, mirrorGlass.sendLeft + mirrorWalk.sendLeft, mirrorGlass.sendRight + mirrorWalk.sendRight, mirrorGlass.spaceNow)
       val thresholdDepth = threshold?.depth ?: 0.0
       val thresholdMotion = threshold?.motion ?: 0.0
       val harmonicTranslation = nextHarmonicTranslation(target)
@@ -2194,6 +2196,7 @@ object ProceduralAudioEngine {
       mirrorGlassHigh = clamp(raw.mirrorGlassHigh, 0.0, 1.0),
       mirrorChord = clamp(raw.mirrorChord, 0.0, 1.0),
       mirrorAir = clamp(raw.mirrorAir, 0.0, 1.0),
+      mirrorSpace = clamp(raw.mirrorSpace, 0.0, 1.0),
       mirrorAnchor = clamp(raw.mirrorAnchor, 0.0, 1.0),
       mirrorAnchorMinS = clamp(raw.mirrorAnchorMinS, 0.0, 7200.0),
       mirrorAnchorMaxS = clamp(raw.mirrorAnchorMaxS, 0.0, 7200.0),
@@ -2331,6 +2334,7 @@ object ProceduralAudioEngine {
     output.mirrorGlassHigh = lerp(from.mirrorGlassHigh, to.mirrorGlassHigh)
     output.mirrorChord = lerp(from.mirrorChord, to.mirrorChord)
     output.mirrorAir = lerp(from.mirrorAir, to.mirrorAir)
+    output.mirrorSpace = lerp(from.mirrorSpace, to.mirrorSpace)
     output.mirrorAnchor = lerp(from.mirrorAnchor, to.mirrorAnchor)
     // A gap is a setting, not a level: a world that has none takes the other stage's, so a fade never passes through a rapid one.
     output.mirrorAnchorMinS = if (from.mirrorAnchorMinS <= 0.0) to.mirrorAnchorMinS else if (to.mirrorAnchorMinS <= 0.0) from.mirrorAnchorMinS else lerp(from.mirrorAnchorMinS, to.mirrorAnchorMinS)

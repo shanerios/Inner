@@ -4,6 +4,8 @@ import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.exp
 import kotlin.math.max
+import kotlin.math.min
+import kotlin.math.pow
 import kotlin.math.sin
 
 /**
@@ -44,6 +46,8 @@ internal class MirrorGlass {
     const val DECAY_PER_SECOND = 0.42
     const val RELEASE_SECONDS = 1.0
     const val SECOND_PARTIAL = 0.28
+    /** Two equal copies add to the power of one. */
+    const val HALF_POWER = 0.70710678118
     const val THIRD_PARTIAL = 0.10
     const val THIRD_PARTIAL_RATIO = 3.01
     const val SHIMMER_HZ = 0.23
@@ -108,6 +112,28 @@ internal class MirrorGlass {
     /** Makes the filtered noise one unit of rms at 48 kHz (measured). */
     const val AIR_NORM = 3.312
 
+    // Space: the night's wider, deeper placement. With the space level at 0 none of it runs, and nothing it needs is drawn
+    // from the world's own random stream, so the introduction is unchanged.
+    /** How far a note may sit to either side: the low glass stays nearer the middle so a phone speaker keeps it. */
+    const val SPACE_PAN_LOW = 0.6
+    const val SPACE_PAN_HIGH = 0.92
+    /** How far a note slides from its place over a slow cycle of 22 to 45 seconds. */
+    const val SPACE_DRIFT_PAN = 0.28
+    const val SPACE_DRIFT_MIN_SECONDS = 22.0
+    const val SPACE_DRIFT_SPREAD_SECONDS = 23.0
+    /** A note is two copies a little apart in pitch (this many cents either way), leaning to either side of its place. */
+    const val SPACE_DETUNE_CENTS = 0.7
+    const val SPACE_WIDTH = 0.32
+    /** The farthest notes are this much quieter in the direct sound, and send this much more to the room than the nearest. */
+    const val SPACE_FAR_DRY = 0.5
+    const val SPACE_SEND_FAR = 0.55
+    const val SPACE_SEND_NEAR = 0.25
+    /** A far note is softer on top: its low-pass falls from the first to the second. */
+    const val SPACE_NEAR_LOW_PASS_HZ = 7_000.0
+    const val SPACE_FAR_LOW_PASS_HZ = 2_200.0
+    const val SPACE_PING_PAN = 0.9
+    const val SPACE_PING_DRIFT_PAN = 0.25
+
     /** How fast any level may move, per second, so an abrupt patch cannot click. */
     const val SLEW_PER_SECOND = 4.0
     const val ACTIVE_FLOOR = 0.0001
@@ -124,7 +150,12 @@ internal class MirrorGlass {
     private set
 
   private var rng = 1L
+  /** A second stream for the space placement, so the first stays exactly as it was. */
+  private var spaceRng = 1L
   private val tau = PI * 2
+  private var levelSpace = 0.0
+  /** How much of the space is in use now, slewed: the room follows it. */
+  val spaceNow: Double get() = levelSpace
 
   private var levelLow = 0.0
   private var levelHigh = 0.0
@@ -142,6 +173,20 @@ internal class MirrorGlass {
   private val notePhase1 = DoubleArray(SLOTS * 2)
   private val notePhase2 = DoubleArray(SLOTS * 2)
   private val notePhase3 = DoubleArray(SLOTS * 2)
+  // Space, per note: how much of it, how far, where, the slow slide, the second copy, and the softening.
+  private val noteSpace = DoubleArray(SLOTS * 2)
+  private val noteDist = DoubleArray(SLOTS * 2)
+  private val notePan = DoubleArray(SLOTS * 2)
+  private val noteDriftPhase = DoubleArray(SLOTS * 2)
+  private val noteDriftInc = DoubleArray(SLOTS * 2)
+  private val noteRatioA = DoubleArray(SLOTS * 2)
+  private val noteRatioB = DoubleArray(SLOTS * 2)
+  private val notePhaseB1 = DoubleArray(SLOTS * 2)
+  private val notePhaseB2 = DoubleArray(SLOTS * 2)
+  private val notePhaseB3 = DoubleArray(SLOTS * 2)
+  private val noteLpA = DoubleArray(SLOTS * 2)
+  private val noteLpB = DoubleArray(SLOTS * 2)
+  private val noteLpCoef = DoubleArray(SLOTS * 2)
   private val noteCountdown = doubleArrayOf(FIRST_NOTE_SECONDS, FIRST_NOTE_SECONDS)
   private val noteCounter = IntArray(2)
   private var shimmerPhase = 0.0
@@ -159,6 +204,11 @@ internal class MirrorGlass {
   private val pingPhase1 = DoubleArray(PING_SLOTS)
   private val pingPhase2 = DoubleArray(PING_SLOTS)
   private val pingPhase3 = DoubleArray(PING_SLOTS)
+  private val pingSpace = DoubleArray(PING_SLOTS)
+  private val pingDist = DoubleArray(PING_SLOTS)
+  private val pingPan = DoubleArray(PING_SLOTS)
+  private val pingDriftPhase = DoubleArray(PING_SLOTS)
+  private val pingDriftInc = DoubleArray(PING_SLOTS)
   /** How many glass notes have started since the last reset: for tests. */
   internal var noteCount = 0
     private set
@@ -187,6 +237,9 @@ internal class MirrorGlass {
 
   fun reset(seed: Long) {
     rng = if (seed == 0L) 0x2545F4914F6CDD1DL else seed xor 0x2545F4914F6CDD1DL
+    spaceRng = if (seed == 0L) 0x1D8E4E27C47D124FL else seed xor 0x1D8E4E27C47D124FL
+    levelSpace = 0.0
+    noteSpace.fill(0.0); pingSpace.fill(0.0)
     levelLow = 0.0; levelHigh = 0.0; levelChord = 0.0; levelAir = 0.0
     noteActive.fill(false); noteAge.fill(0.0); noteEnvelope.fill(0.0)
     noteCountdown[0] = FIRST_NOTE_SECONDS; noteCountdown[1] = FIRST_NOTE_SECONDS
@@ -215,15 +268,23 @@ internal class MirrorGlass {
     return ((rng ushr 11).toDouble()) / 9007199254740992.0
   }
 
+  private fun nextSpaceUnit(): Double {
+    spaceRng = spaceRng xor (spaceRng shl 13)
+    spaceRng = spaceRng xor (spaceRng ushr 7)
+    spaceRng = spaceRng xor (spaceRng shl 17)
+    return ((spaceRng ushr 11).toDouble()) / 9007199254740992.0
+  }
+
   private fun slew(current: Double, target: Double, step: Double) = current + (target - current).coerceIn(-step, step)
 
-  fun render(sampleRate: Double, glassLow: Double, glassHigh: Double, chord: Double, air: Double, breath: Double) {
+  fun render(sampleRate: Double, glassLow: Double, glassHigh: Double, chord: Double, air: Double, breath: Double, space: Double = 0.0) {
     sampleRateForPings = sampleRate
     val step = SLEW_PER_SECOND / sampleRate
     levelLow = slew(levelLow, glassLow, step)
     levelHigh = slew(levelHigh, glassHigh, step)
     levelChord = slew(levelChord, chord, step)
     levelAir = slew(levelAir, air, step)
+    levelSpace = slew(levelSpace, space, step)
     var outLeft = 0.0
     var outRight = 0.0
     var wetLeft = 0.0
@@ -253,15 +314,48 @@ internal class MirrorGlass {
           if (remaining <= 0.0) { noteActive[slot] = false; continue }
           noteEnvelope[slot] = if (age < ATTACK_SECONDS) age / ATTACK_SECONDS else noteEnvelope[slot] * decayStep
           val fade = if (remaining < RELEASE_SECONDS) remaining / RELEASE_SECONDS else 1.0
-          val value = (sin(notePhase1[slot]) + SECOND_PARTIAL * sin(notePhase2[slot] + 1.0) + THIRD_PARTIAL * sin(notePhase3[slot])) * noteEnvelope[slot] * fade * gain
-          outLeft += value * notePanLeft[slot]
-          outRight += value * notePanRight[slot]
-          wetLeft += value * notePanLeft[slot] * NOTE_SEND
-          wetRight += value * notePanRight[slot] * NOTE_SEND
-          val w = tau * noteHz[slot] * dt
-          notePhase1[slot] = (notePhase1[slot] + w) % tau
-          notePhase2[slot] = (notePhase2[slot] + 2.0 * w) % tau
-          notePhase3[slot] = (notePhase3[slot] + THIRD_PARTIAL_RATIO * w) % tau
+          val space = noteSpace[slot]
+          if (space <= 0.0) {
+            val value = (sin(notePhase1[slot]) + SECOND_PARTIAL * sin(notePhase2[slot] + 1.0) + THIRD_PARTIAL * sin(notePhase3[slot])) * noteEnvelope[slot] * fade * gain
+            outLeft += value * notePanLeft[slot]
+            outRight += value * notePanRight[slot]
+            wetLeft += value * notePanLeft[slot] * NOTE_SEND
+            wetRight += value * notePanRight[slot] * NOTE_SEND
+            val w = tau * noteHz[slot] * dt
+            notePhase1[slot] = (notePhase1[slot] + w) % tau
+            notePhase2[slot] = (notePhase2[slot] + 2.0 * w) % tau
+            notePhase3[slot] = (notePhase3[slot] + THIRD_PARTIAL_RATIO * w) % tau
+          } else {
+            // Two copies a hair apart in pitch, leaning either side of a place that slides slowly, softer and wetter the farther away.
+            val level = noteEnvelope[slot] * fade * gain * HALF_POWER
+            val copyA = (sin(notePhase1[slot]) + SECOND_PARTIAL * sin(notePhase2[slot] + 1.0) + THIRD_PARTIAL * sin(notePhase3[slot])) * level
+            val copyB = (sin(notePhaseB1[slot]) + SECOND_PARTIAL * sin(notePhaseB2[slot] + 1.0) + THIRD_PARTIAL * sin(notePhaseB3[slot])) * level
+            noteLpA[slot] += noteLpCoef[slot] * (copyA - noteLpA[slot])
+            noteLpB[slot] += noteLpCoef[slot] * (copyB - noteLpB[slot])
+            val limit = if (family == 0) SPACE_PAN_LOW else SPACE_PAN_HIGH
+            val place = (notePan[slot] + SPACE_DRIFT_PAN * space * sin(noteDriftPhase[slot])).coerceIn(-limit, limit)
+            val spread = SPACE_WIDTH * space
+            val angleA = (max(-1.0, place - spread) + 1.0) * PI / 4.0
+            val angleB = (min(1.0, place + spread) + 1.0) * PI / 4.0
+            val dry = 1.0 - SPACE_FAR_DRY * space * noteDist[slot]
+            val send = NOTE_SEND * (1.0 + space * (SPACE_SEND_FAR * noteDist[slot] - SPACE_SEND_NEAR))
+            val heardLeft = noteLpA[slot] * cos(angleA) + noteLpB[slot] * cos(angleB)
+            val heardRight = noteLpA[slot] * sin(angleA) + noteLpB[slot] * sin(angleB)
+            outLeft += heardLeft * dry
+            outRight += heardRight * dry
+            wetLeft += heardLeft * send
+            wetRight += heardRight * send
+            val w = tau * noteHz[slot] * dt
+            val wA = w * noteRatioA[slot]
+            val wB = w * noteRatioB[slot]
+            notePhase1[slot] = (notePhase1[slot] + wA) % tau
+            notePhase2[slot] = (notePhase2[slot] + 2.0 * wA) % tau
+            notePhase3[slot] = (notePhase3[slot] + THIRD_PARTIAL_RATIO * wA) % tau
+            notePhaseB1[slot] = (notePhaseB1[slot] + wB) % tau
+            notePhaseB2[slot] = (notePhaseB2[slot] + 2.0 * wB) % tau
+            notePhaseB3[slot] = (notePhaseB3[slot] + THIRD_PARTIAL_RATIO * wB) % tau
+            noteDriftPhase[slot] = (noteDriftPhase[slot] + noteDriftInc[slot]) % tau
+          }
           noteAge[slot] = age + dt
         }
       }
@@ -289,10 +383,23 @@ internal class MirrorGlass {
         pingEnvelope[slot] = if (age < attack) 0.5 - 0.5 * cos(PI * age / attack) else pingEnvelope[slot] * pingDecayStep[slot]
         if (age >= attack && pingEnvelope[slot] < PING_FLOOR) { pingActive[slot] = false; continue }
         val value = (sin(pingPhase1[slot]) + PING_SECOND_PARTIAL * sin(pingPhase2[slot]) + PING_THIRD_PARTIAL * sin(pingPhase3[slot])) * pingEnvelope[slot] * PING_GAIN * pingGainScale[slot] * pingLevel
-        outLeft += value * pingPanLeft[slot] * pingDry[slot]
-        outRight += value * pingPanRight[slot] * pingDry[slot]
-        wetLeft += value * pingPanLeft[slot] * PING_SEND
-        wetRight += value * pingPanRight[slot] * PING_SEND
+        val pingSpaceLevel = pingSpace[slot]
+        if (pingSpaceLevel <= 0.0) {
+          outLeft += value * pingPanLeft[slot] * pingDry[slot]
+          outRight += value * pingPanRight[slot] * pingDry[slot]
+          wetLeft += value * pingPanLeft[slot] * PING_SEND
+          wetRight += value * pingPanRight[slot] * PING_SEND
+        } else {
+          val place = (pingPan[slot] + SPACE_PING_DRIFT_PAN * pingSpaceLevel * sin(pingDriftPhase[slot])).coerceIn(-0.95, 0.95)
+          val angle = (place + 1.0) * PI / 4.0
+          val dry = pingDry[slot] * (1.0 - SPACE_FAR_DRY * pingSpaceLevel * pingDist[slot])
+          val send = PING_SEND * (1.0 + pingSpaceLevel * (SPACE_SEND_FAR * pingDist[slot] - SPACE_SEND_NEAR))
+          outLeft += value * cos(angle) * dry
+          outRight += value * sin(angle) * dry
+          wetLeft += value * cos(angle) * send
+          wetRight += value * sin(angle) * send
+          pingDriftPhase[slot] = (pingDriftPhase[slot] + pingDriftInc[slot]) % tau
+        }
         val w = tau * pingHz[slot] * dt
         pingPhase1[slot] = (pingPhase1[slot] + w) % tau
         pingPhase2[slot] = (pingPhase2[slot] + 2.0 * w) % tau
@@ -400,6 +507,16 @@ internal class MirrorGlass {
     pingDecayStep[chosen] = exp(-decayPerSecond / sampleRateForPings)
     pingPanLeft[chosen] = cos(angle)
     pingPanRight[chosen] = sin(angle)
+    val space = levelSpace
+    if (space > ACTIVE_FLOOR) {
+      pingSpace[chosen] = space
+      pingDist[chosen] = nextSpaceUnit()
+      pingPan[chosen] = (nextSpaceUnit() * 2.0 - 1.0) * SPACE_PING_PAN * 0.8
+      pingDriftPhase[chosen] = nextSpaceUnit() * tau
+      pingDriftInc[chosen] = tau / (SPACE_DRIFT_MIN_SECONDS + SPACE_DRIFT_SPREAD_SECONDS * nextSpaceUnit()) / sampleRateForPings
+    } else {
+      pingSpace[chosen] = 0.0
+    }
     pingAge[chosen] = 0.0
     pingEnvelope[chosen] = 0.0
     pingPhase1[chosen] = 0.0
@@ -428,6 +545,24 @@ internal class MirrorGlass {
     val angle = (pan + 1.0) * PI / 4.0
     notePanLeft[chosen] = cos(angle)
     notePanRight[chosen] = sin(angle)
+    val space = levelSpace
+    if (space > ACTIVE_FLOOR) {
+      noteSpace[chosen] = space
+      noteDist[chosen] = nextSpaceUnit()
+      val limit = if (family == 0) SPACE_PAN_LOW else SPACE_PAN_HIGH
+      notePan[chosen] = (nextSpaceUnit() * 2.0 - 1.0) * limit * 0.8
+      noteDriftPhase[chosen] = nextSpaceUnit() * tau
+      noteDriftInc[chosen] = tau / (SPACE_DRIFT_MIN_SECONDS + SPACE_DRIFT_SPREAD_SECONDS * nextSpaceUnit()) / sampleRateForPings
+      val cents = SPACE_DETUNE_CENTS * space
+      noteRatioA[chosen] = 2.0.pow(-cents / 1200.0)
+      noteRatioB[chosen] = 2.0.pow(cents / 1200.0)
+      notePhaseB1[chosen] = 0.0; notePhaseB2[chosen] = 0.0; notePhaseB3[chosen] = 0.0
+      noteLpA[chosen] = 0.0; noteLpB[chosen] = 0.0
+      val cutoff = SPACE_NEAR_LOW_PASS_HZ + (SPACE_FAR_LOW_PASS_HZ - SPACE_NEAR_LOW_PASS_HZ) * noteDist[chosen] * space
+      noteLpCoef[chosen] = 1.0 - exp(-tau * cutoff / sampleRateForPings)
+    } else {
+      noteSpace[chosen] = 0.0
+    }
     noteAge[chosen] = 0.0
     noteEnvelope[chosen] = 0.0
     notePhase1[chosen] = 0.0

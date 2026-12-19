@@ -143,6 +143,8 @@ export type ProceduralAudioConfig = {
   mirrorAir?: number;
   /** The Mirror's night signature: the walk through the glass, at this level (0 = off), a gap of between the shortest and longest of these many seconds apart. */
   mirrorAnchor?: number;
+  /** How wide and deep the glass sits (0 to 1): near and far notes, two-copy width, slow drift. */
+  mirrorSpace?: number;
   mirrorAnchorMinS?: number;
   mirrorAnchorMaxS?: number;
   /** Adds quiet upper harmonics that imply a lower environmental fundamental. */

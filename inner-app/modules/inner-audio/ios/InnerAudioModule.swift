@@ -36,6 +36,7 @@ struct AudioConfigRecord: Record {
   @Field var mirrorChord = 0.0
   @Field var mirrorAir = 0.0
   @Field var mirrorAnchor = 0.0
+  @Field var mirrorSpace = 0.0
   @Field var mirrorAnchorMinS = 0.0
   @Field var mirrorAnchorMaxS = 0.0
   @Field var harmonicTranslation = 0.0
@@ -162,6 +163,7 @@ private struct Parameters {
   var mirrorChord = 0.0
   var mirrorAir = 0.0
   var mirrorAnchor = 0.0
+  var mirrorSpace = 0.0
   var mirrorAnchorMinS = 0.0
   var mirrorAnchorMaxS = 0.0
   var harmonicTranslation = 0.0
@@ -1683,10 +1685,10 @@ final class ProceduralAudioEngine: NSObject {
       let speakerPulse = binauralStack.speaker * binauralLevel * spatialRoom
       let leftEntrainment = binauralStack.left * binauralLevel * spatialRoom * privateOutputMix + speakerPulse * (1 - privateOutputMix)
       let rightEntrainment = binauralStack.right * binauralLevel * spatialRoom * privateOutputMix + speakerPulse * (1 - privateOutputMix)
-      mirrorGlass.render(sampleRate: sampleRate, glassLow: target.mirrorGlassLow, glassHigh: target.mirrorGlassHigh, chord: target.mirrorChord, air: target.mirrorAir, breath: binauralBreath.gain)
+      mirrorGlass.render(sampleRate: sampleRate, glassLow: target.mirrorGlassLow, glassHigh: target.mirrorGlassHigh, chord: target.mirrorChord, air: target.mirrorAir, breath: binauralBreath.gain, space: target.mirrorSpace)
       mirrorAnchor.render(sampleRate: sampleRate, level: target.mirrorAnchor, minSeconds: target.mirrorAnchorMinS, maxSeconds: target.mirrorAnchorMaxS, salience: worldSalience, walk: mirrorWalk)
       mirrorWalk.render(sampleRate: sampleRate)
-      mirrorRoom.render(sampleRate: sampleRate, inLeft: mirrorGlass.sendLeft + mirrorWalk.sendLeft, inRight: mirrorGlass.sendRight + mirrorWalk.sendRight)
+      mirrorRoom.render(sampleRate: sampleRate, inLeft: mirrorGlass.sendLeft + mirrorWalk.sendLeft, inRight: mirrorGlass.sendRight + mirrorWalk.sendRight, space: mirrorGlass.spaceNow)
       let thresholdDepth = threshold?.depth ?? 0
       let thresholdMotion = threshold?.motion ?? 0
       let harmonicTranslation = nextHarmonicTranslation(target)
@@ -2507,6 +2509,7 @@ final class ProceduralAudioEngine: NSObject {
       mirrorChord: clamp(raw.mirrorChord, 0, 1),
       mirrorAir: clamp(raw.mirrorAir, 0, 1),
       mirrorAnchor: clamp(raw.mirrorAnchor, 0, 1),
+      mirrorSpace: clamp(raw.mirrorSpace, 0, 1),
       mirrorAnchorMinS: clamp(raw.mirrorAnchorMinS, 0, 7200),
       mirrorAnchorMaxS: clamp(raw.mirrorAnchorMaxS, 0, 7200),
       harmonicTranslation: clamp(raw.harmonicTranslation, 0, 1),
@@ -2649,6 +2652,7 @@ final class ProceduralAudioEngine: NSObject {
       mirrorChord: lerp(from.mirrorChord, to.mirrorChord),
       mirrorAir: lerp(from.mirrorAir, to.mirrorAir),
       mirrorAnchor: lerp(from.mirrorAnchor, to.mirrorAnchor),
+      mirrorSpace: lerp(from.mirrorSpace, to.mirrorSpace),
       // The gap is a setting, not a level: a world that has none takes the other stage's, so a fade never passes through a rapid one.
       mirrorAnchorMinS: from.mirrorAnchorMinS <= 0 ? to.mirrorAnchorMinS : (to.mirrorAnchorMinS <= 0 ? from.mirrorAnchorMinS : lerp(from.mirrorAnchorMinS, to.mirrorAnchorMinS)),
       mirrorAnchorMaxS: from.mirrorAnchorMaxS <= 0 ? to.mirrorAnchorMaxS : (to.mirrorAnchorMaxS <= 0 ? from.mirrorAnchorMaxS : lerp(from.mirrorAnchorMaxS, to.mirrorAnchorMaxS)),
@@ -7237,6 +7241,22 @@ final class MirrorGlass {
   static let airNorm = 3.312
   static let slewPerSecond = 4.0
   static let activeFloor = 0.0001
+  // Space: the night's wider, deeper placement (see MirrorGlass.kt). Off at 0, and it draws nothing from the world's own stream.
+  static let halfPower = 0.70710678118
+  static let spacePanLow = 0.6
+  static let spacePanHigh = 0.92
+  static let spaceDriftPan = 0.28
+  static let spaceDriftMinSeconds = 22.0
+  static let spaceDriftSpreadSeconds = 23.0
+  static let spaceDetuneCents = 0.7
+  static let spaceWidth = 0.32
+  static let spaceFarDry = 0.5
+  static let spaceSendFar = 0.55
+  static let spaceSendNear = 0.25
+  static let spaceNearLowPassHz = 7_000.0
+  static let spaceFarLowPassHz = 2_200.0
+  static let spacePingPan = 0.9
+  static let spacePingDriftPan = 0.25
 
   private(set) var left = 0.0
   private(set) var right = 0.0
@@ -7245,7 +7265,11 @@ final class MirrorGlass {
   private(set) var sendRight = 0.0
 
   private var rng: UInt64 = 1
+  private var spaceRng: UInt64 = 1
   private let tau = Double.pi * 2
+  private var levelSpace = 0.0
+  /// How much of the space is in use now, slewed: the room follows it.
+  var spaceNow: Double { levelSpace }
   private var levelLow = 0.0
   private var levelHigh = 0.0
   private var levelChord = 0.0
@@ -7261,6 +7285,19 @@ final class MirrorGlass {
   private var notePhase1 = [Double](repeating: 0, count: MirrorGlass.slots * 2)
   private var notePhase2 = [Double](repeating: 0, count: MirrorGlass.slots * 2)
   private var notePhase3 = [Double](repeating: 0, count: MirrorGlass.slots * 2)
+  private var noteSpace = [Double](repeating: 0, count: MirrorGlass.slots * 2)
+  private var noteDist = [Double](repeating: 0, count: MirrorGlass.slots * 2)
+  private var notePan = [Double](repeating: 0, count: MirrorGlass.slots * 2)
+  private var noteDriftPhase = [Double](repeating: 0, count: MirrorGlass.slots * 2)
+  private var noteDriftInc = [Double](repeating: 0, count: MirrorGlass.slots * 2)
+  private var noteRatioA = [Double](repeating: 1, count: MirrorGlass.slots * 2)
+  private var noteRatioB = [Double](repeating: 1, count: MirrorGlass.slots * 2)
+  private var notePhaseB1 = [Double](repeating: 0, count: MirrorGlass.slots * 2)
+  private var notePhaseB2 = [Double](repeating: 0, count: MirrorGlass.slots * 2)
+  private var notePhaseB3 = [Double](repeating: 0, count: MirrorGlass.slots * 2)
+  private var noteLpA = [Double](repeating: 0, count: MirrorGlass.slots * 2)
+  private var noteLpB = [Double](repeating: 0, count: MirrorGlass.slots * 2)
+  private var noteLpCoef = [Double](repeating: 0, count: MirrorGlass.slots * 2)
   private var noteCountdown: [Double] = [MirrorGlass.firstNoteSeconds, MirrorGlass.firstNoteSeconds]
   private var noteCounter: [Int] = [0, 0]
   private var shimmerPhase = 0.0
@@ -7277,6 +7314,11 @@ final class MirrorGlass {
   private var pingPhase1 = [Double](repeating: 0, count: MirrorGlass.pingSlots)
   private var pingPhase2 = [Double](repeating: 0, count: MirrorGlass.pingSlots)
   private var pingPhase3 = [Double](repeating: 0, count: MirrorGlass.pingSlots)
+  private var pingSpace = [Double](repeating: 0, count: MirrorGlass.pingSlots)
+  private var pingDist = [Double](repeating: 0, count: MirrorGlass.pingSlots)
+  private var pingPanPlace = [Double](repeating: 0, count: MirrorGlass.pingSlots)
+  private var pingDriftPhase = [Double](repeating: 0, count: MirrorGlass.pingSlots)
+  private var pingDriftInc = [Double](repeating: 0, count: MirrorGlass.pingSlots)
   /// How many dings have sounded since the last reset: for tests.
   private(set) var pingCount = 0
   private var pingCountdown = MirrorGlass.pingFirstSeconds
@@ -7298,6 +7340,10 @@ final class MirrorGlass {
 
   func reset(seed: UInt64) {
     rng = seed == 0 ? 0x2545F4914F6CDD1D : seed ^ 0x2545F4914F6CDD1D
+    spaceRng = seed == 0 ? 0x1D8E4E27C47D124F : seed ^ 0x1D8E4E27C47D124F
+    levelSpace = 0
+    for index in 0..<noteSpace.count { noteSpace[index] = 0 }
+    for index in 0..<pingSpace.count { pingSpace[index] = 0 }
     levelLow = 0; levelHigh = 0; levelChord = 0; levelAir = 0
     for index in 0..<noteActive.count { noteActive[index] = false; noteAge[index] = 0; noteEnvelope[index] = 0 }
     noteCountdown = [Self.firstNoteSeconds, Self.firstNoteSeconds]
@@ -7325,17 +7371,25 @@ final class MirrorGlass {
     return Double(rng >> 11) / 9007199254740992.0
   }
 
+  private func nextSpaceUnit() -> Double {
+    spaceRng ^= spaceRng << 13
+    spaceRng ^= spaceRng >> 7
+    spaceRng ^= spaceRng << 17
+    return Double(spaceRng >> 11) / 9007199254740992.0
+  }
+
   private func slew(_ current: Double, _ target: Double, _ step: Double) -> Double {
     current + Swift.min(step, Swift.max(-step, target - current))
   }
 
-  func render(sampleRate: Double, glassLow: Double, glassHigh: Double, chord: Double, air: Double, breath: Double) {
+  func render(sampleRate: Double, glassLow: Double, glassHigh: Double, chord: Double, air: Double, breath: Double, space: Double = 0) {
     sampleRateForPings = sampleRate
     let step = Self.slewPerSecond / sampleRate
     levelLow = slew(levelLow, glassLow, step)
     levelHigh = slew(levelHigh, glassHigh, step)
     levelChord = slew(levelChord, chord, step)
     levelAir = slew(levelAir, air, step)
+    levelSpace = slew(levelSpace, space, step)
     var outLeft = 0.0
     var outRight = 0.0
     var wetLeft = 0.0
@@ -7365,15 +7419,47 @@ final class MirrorGlass {
           if remaining <= 0 { noteActive[slot] = false; continue }
           noteEnvelope[slot] = age < Self.attackSeconds ? age / Self.attackSeconds : noteEnvelope[slot] * decayStep
           let fade = remaining < Self.releaseSeconds ? remaining / Self.releaseSeconds : 1.0
-          let value = (sin(notePhase1[slot]) + Self.secondPartial * sin(notePhase2[slot] + 1.0) + Self.thirdPartial * sin(notePhase3[slot])) * noteEnvelope[slot] * fade * gain
-          outLeft += value * notePanLeft[slot]
-          outRight += value * notePanRight[slot]
-          wetLeft += value * notePanLeft[slot] * Self.noteSend
-          wetRight += value * notePanRight[slot] * Self.noteSend
-          let w = tau * noteHz[slot] * dt
-          notePhase1[slot] = fmod(notePhase1[slot] + w, tau)
-          notePhase2[slot] = fmod(notePhase2[slot] + 2.0 * w, tau)
-          notePhase3[slot] = fmod(notePhase3[slot] + Self.thirdPartialRatio * w, tau)
+          let space = noteSpace[slot]
+          if space <= 0 {
+            let value = (sin(notePhase1[slot]) + Self.secondPartial * sin(notePhase2[slot] + 1.0) + Self.thirdPartial * sin(notePhase3[slot])) * noteEnvelope[slot] * fade * gain
+            outLeft += value * notePanLeft[slot]
+            outRight += value * notePanRight[slot]
+            wetLeft += value * notePanLeft[slot] * Self.noteSend
+            wetRight += value * notePanRight[slot] * Self.noteSend
+            let w = tau * noteHz[slot] * dt
+            notePhase1[slot] = fmod(notePhase1[slot] + w, tau)
+            notePhase2[slot] = fmod(notePhase2[slot] + 2.0 * w, tau)
+            notePhase3[slot] = fmod(notePhase3[slot] + Self.thirdPartialRatio * w, tau)
+          } else {
+            let level = noteEnvelope[slot] * fade * gain * Self.halfPower
+            let copyA = (sin(notePhase1[slot]) + Self.secondPartial * sin(notePhase2[slot] + 1.0) + Self.thirdPartial * sin(notePhase3[slot])) * level
+            let copyB = (sin(notePhaseB1[slot]) + Self.secondPartial * sin(notePhaseB2[slot] + 1.0) + Self.thirdPartial * sin(notePhaseB3[slot])) * level
+            noteLpA[slot] += noteLpCoef[slot] * (copyA - noteLpA[slot])
+            noteLpB[slot] += noteLpCoef[slot] * (copyB - noteLpB[slot])
+            let limit = family == 0 ? Self.spacePanLow : Self.spacePanHigh
+            let place = Swift.min(limit, Swift.max(-limit, notePan[slot] + Self.spaceDriftPan * space * sin(noteDriftPhase[slot])))
+            let spread = Self.spaceWidth * space
+            let angleA = (Swift.max(-1.0, place - spread) + 1.0) * Double.pi / 4.0
+            let angleB = (Swift.min(1.0, place + spread) + 1.0) * Double.pi / 4.0
+            let dry = 1.0 - Self.spaceFarDry * space * noteDist[slot]
+            let send = Self.noteSend * (1.0 + space * (Self.spaceSendFar * noteDist[slot] - Self.spaceSendNear))
+            let heardLeft = noteLpA[slot] * cos(angleA) + noteLpB[slot] * cos(angleB)
+            let heardRight = noteLpA[slot] * sin(angleA) + noteLpB[slot] * sin(angleB)
+            outLeft += heardLeft * dry
+            outRight += heardRight * dry
+            wetLeft += heardLeft * send
+            wetRight += heardRight * send
+            let w = tau * noteHz[slot] * dt
+            let wA = w * noteRatioA[slot]
+            let wB = w * noteRatioB[slot]
+            notePhase1[slot] = fmod(notePhase1[slot] + wA, tau)
+            notePhase2[slot] = fmod(notePhase2[slot] + 2.0 * wA, tau)
+            notePhase3[slot] = fmod(notePhase3[slot] + Self.thirdPartialRatio * wA, tau)
+            notePhaseB1[slot] = fmod(notePhaseB1[slot] + wB, tau)
+            notePhaseB2[slot] = fmod(notePhaseB2[slot] + 2.0 * wB, tau)
+            notePhaseB3[slot] = fmod(notePhaseB3[slot] + Self.thirdPartialRatio * wB, tau)
+            noteDriftPhase[slot] = fmod(noteDriftPhase[slot] + noteDriftInc[slot], tau)
+          }
           noteAge[slot] = age + dt
         }
       }
@@ -7401,10 +7487,23 @@ final class MirrorGlass {
         pingEnvelope[slot] = age < attack ? 0.5 - 0.5 * cos(Double.pi * age / attack) : pingEnvelope[slot] * pingDecayStep[slot]
         if age >= attack && pingEnvelope[slot] < Self.pingFloor { pingActive[slot] = false; continue }
         let value = (sin(pingPhase1[slot]) + Self.pingSecondPartial * sin(pingPhase2[slot]) + Self.pingThirdPartial * sin(pingPhase3[slot])) * pingEnvelope[slot] * Self.pingGain * pingGainScale[slot] * pingLevel
-        outLeft += value * pingPanLeft[slot] * pingDryLevel[slot]
-        outRight += value * pingPanRight[slot] * pingDryLevel[slot]
-        wetLeft += value * pingPanLeft[slot] * Self.pingSend
-        wetRight += value * pingPanRight[slot] * Self.pingSend
+        let pingSpaceLevel = pingSpace[slot]
+        if pingSpaceLevel <= 0 {
+          outLeft += value * pingPanLeft[slot] * pingDryLevel[slot]
+          outRight += value * pingPanRight[slot] * pingDryLevel[slot]
+          wetLeft += value * pingPanLeft[slot] * Self.pingSend
+          wetRight += value * pingPanRight[slot] * Self.pingSend
+        } else {
+          let place = Swift.min(0.95, Swift.max(-0.95, pingPanPlace[slot] + Self.spacePingDriftPan * pingSpaceLevel * sin(pingDriftPhase[slot])))
+          let angle = (place + 1.0) * Double.pi / 4.0
+          let dry = pingDryLevel[slot] * (1.0 - Self.spaceFarDry * pingSpaceLevel * pingDist[slot])
+          let send = Self.pingSend * (1.0 + pingSpaceLevel * (Self.spaceSendFar * pingDist[slot] - Self.spaceSendNear))
+          outLeft += value * cos(angle) * dry
+          outRight += value * sin(angle) * dry
+          wetLeft += value * cos(angle) * send
+          wetRight += value * sin(angle) * send
+          pingDriftPhase[slot] = fmod(pingDriftPhase[slot] + pingDriftInc[slot], tau)
+        }
         let w = tau * pingHz[slot] * dt
         pingPhase1[slot] = fmod(pingPhase1[slot] + w, tau)
         pingPhase2[slot] = fmod(pingPhase2[slot] + 2.0 * w, tau)
@@ -7512,6 +7611,16 @@ final class MirrorGlass {
     pingDecayStep[chosen] = exp(-decayPerSecond / sampleRateForPings)
     pingPanLeft[chosen] = cos(angle)
     pingPanRight[chosen] = sin(angle)
+    let space = levelSpace
+    if space > Self.activeFloor {
+      pingSpace[chosen] = space
+      pingDist[chosen] = nextSpaceUnit()
+      pingPanPlace[chosen] = (nextSpaceUnit() * 2.0 - 1.0) * Self.spacePingPan * 0.8
+      pingDriftPhase[chosen] = nextSpaceUnit() * tau
+      pingDriftInc[chosen] = tau / (Self.spaceDriftMinSeconds + Self.spaceDriftSpreadSeconds * nextSpaceUnit()) / sampleRateForPings
+    } else {
+      pingSpace[chosen] = 0
+    }
     pingAge[chosen] = 0
     pingEnvelope[chosen] = 0
     pingPhase1[chosen] = 0
@@ -7540,6 +7649,24 @@ final class MirrorGlass {
     let angle = (pan + 1.0) * Double.pi / 4.0
     notePanLeft[chosen] = cos(angle)
     notePanRight[chosen] = sin(angle)
+    let space = levelSpace
+    if space > Self.activeFloor {
+      noteSpace[chosen] = space
+      noteDist[chosen] = nextSpaceUnit()
+      let limit = family == 0 ? Self.spacePanLow : Self.spacePanHigh
+      notePan[chosen] = (nextSpaceUnit() * 2.0 - 1.0) * limit * 0.8
+      noteDriftPhase[chosen] = nextSpaceUnit() * tau
+      noteDriftInc[chosen] = tau / (Self.spaceDriftMinSeconds + Self.spaceDriftSpreadSeconds * nextSpaceUnit()) / sampleRateForPings
+      let cents = Self.spaceDetuneCents * space
+      noteRatioA[chosen] = pow(2.0, -cents / 1200.0)
+      noteRatioB[chosen] = pow(2.0, cents / 1200.0)
+      notePhaseB1[chosen] = 0; notePhaseB2[chosen] = 0; notePhaseB3[chosen] = 0
+      noteLpA[chosen] = 0; noteLpB[chosen] = 0
+      let cutoff = Self.spaceNearLowPassHz + (Self.spaceFarLowPassHz - Self.spaceNearLowPassHz) * noteDist[chosen] * space
+      noteLpCoef[chosen] = 1.0 - exp(-tau * cutoff / sampleRateForPings)
+    } else {
+      noteSpace[chosen] = 0
+    }
     noteAge[chosen] = 0
     noteEnvelope[chosen] = 0
     notePhase1[chosen] = 0
@@ -7563,6 +7690,15 @@ final class MirrorRoom {
   static let damping = 0.22
   static let predelaySeconds = 0.022
   static let returnLevel = 0.7
+  // The larger, living room the night asks for with a space level (see MirrorRoom.kt).
+  static let wideRt60Seconds = 7.0
+  static let earlyLevel = 0.16
+  static let wideReturnTrim = 0.4
+  static let earlySecondsLeft: [Double] = [0.0113, 0.0271, 0.0437, 0.0583]
+  static let earlySecondsRight: [Double] = [0.0151, 0.0229, 0.0359, 0.0521]
+  static let earlyGains: [Double] = [0.5, 0.33, 0.22, 0.15]
+  static let modulationDepthSeconds = 0.0004
+  static let modulationHz: [Double] = [0.11, 0.137, 0.163, 0.19]
   static let combCapacity = 24_000
   static let predelayCapacity = 4_096
   static let allpassCapacity = 1_024
@@ -7577,6 +7713,11 @@ final class MirrorRoom {
   private var dampRight = [Double](repeating: 0, count: 4)
   private var feedbackLeft = [Double](repeating: 0, count: 4)
   private var feedbackRight = [Double](repeating: 0, count: 4)
+  private var wideFeedbackLeft = [Double](repeating: 0, count: 4)
+  private var wideFeedbackRight = [Double](repeating: 0, count: 4)
+  private var earlyFramesLeft = [Int](repeating: 1, count: 4)
+  private var earlyFramesRight = [Int](repeating: 1, count: 4)
+  private var modulationPhase = [Double](repeating: 0, count: 4)
   private var delayLeft = [Int](repeating: 1, count: 4)
   private var delayRight = [Int](repeating: 1, count: 4)
   private var allpassLeft = [[Double]](repeating: [Double](repeating: 0, count: MirrorRoom.allpassCapacity), count: 2)
@@ -7602,6 +7743,7 @@ final class MirrorRoom {
     }
     for frame in 0..<Self.predelayCapacity { predelayLeft[frame] = 0; predelayRight[frame] = 0 }
     combIndex = 0; allpassIndex = 0; predelayIndex = 0
+    for index in 0..<4 { modulationPhase[index] = 0 }
     energy = 0
     configuredRate = 0
     left = 0; right = 0
@@ -7613,6 +7755,10 @@ final class MirrorRoom {
       delayRight[index] = Swift.min(Self.combCapacity - 1, Swift.max(1, Int(Self.combSecondsRight[index] * sampleRate)))
       feedbackLeft[index] = pow(10.0, -3.0 * Self.combSecondsLeft[index] / Self.rt60Seconds)
       feedbackRight[index] = pow(10.0, -3.0 * Self.combSecondsRight[index] / Self.rt60Seconds)
+      wideFeedbackLeft[index] = pow(10.0, -3.0 * Self.combSecondsLeft[index] / Self.wideRt60Seconds)
+      wideFeedbackRight[index] = pow(10.0, -3.0 * Self.combSecondsRight[index] / Self.wideRt60Seconds)
+      earlyFramesLeft[index] = Swift.min(Self.predelayCapacity - 1, Swift.max(1, Int(Self.earlySecondsLeft[index] * sampleRate)))
+      earlyFramesRight[index] = Swift.min(Self.predelayCapacity - 1, Swift.max(1, Int(Self.earlySecondsRight[index] * sampleRate)))
     }
     for index in 0..<2 {
       allpassDelayLeft[index] = Swift.min(Self.allpassCapacity - 1, Swift.max(1, Int(Self.allpassSecondsLeft[index] * sampleRate)))
@@ -7622,7 +7768,17 @@ final class MirrorRoom {
     configuredRate = sampleRate
   }
 
-  func render(sampleRate: Double, inLeft: Double, inRight: Double) {
+  /// The comb's sound `frames` behind the write position, which may fall between two samples.
+  private func readFractional(_ buffer: [Double], _ frames: Double) -> Double {
+    let position = Double(combIndex) - frames
+    let base = position.rounded(.down)
+    let fraction = position - base
+    let first = ((Int(base) % Self.combCapacity) + Self.combCapacity) % Self.combCapacity
+    let second = (first + 1) % Self.combCapacity
+    return buffer[first] * (1.0 - fraction) + buffer[second] * fraction
+  }
+
+  func render(sampleRate: Double, inLeft: Double, inRight: Double, space: Double = 0) {
     // What was sent keeps the room awake while it travels through the pre-delay and the combs.
     energy = Swift.max(Swift.max(abs(inLeft), abs(inRight)), energy * 0.99998)
     if energy < Self.idleFloor {
@@ -7640,14 +7796,30 @@ final class MirrorRoom {
 
     var sumLeft = 0.0
     var sumRight = 0.0
+    let wide = space > 0
     for index in 0..<4 {
-      let outLeft = combLeft[index][(combIndex - delayLeft[index] + Self.combCapacity) % Self.combCapacity]
+      let outLeft: Double
+      let outRight: Double
+      let fbLeft: Double
+      let fbRight: Double
+      if wide {
+        modulationPhase[index] = fmod(modulationPhase[index] + 2.0 * Double.pi * Self.modulationHz[index] / sampleRate, 2.0 * Double.pi)
+        let swing = sin(modulationPhase[index]) * Self.modulationDepthSeconds * sampleRate * space
+        outLeft = readFractional(combLeft[index], Double(delayLeft[index]) + swing)
+        outRight = readFractional(combRight[index], Double(delayRight[index]) - swing)
+        fbLeft = feedbackLeft[index] + (wideFeedbackLeft[index] - feedbackLeft[index]) * space
+        fbRight = feedbackRight[index] + (wideFeedbackRight[index] - feedbackRight[index]) * space
+      } else {
+        outLeft = combLeft[index][(combIndex - delayLeft[index] + Self.combCapacity) % Self.combCapacity]
+        outRight = combRight[index][(combIndex - delayRight[index] + Self.combCapacity) % Self.combCapacity]
+        fbLeft = feedbackLeft[index]
+        fbRight = feedbackRight[index]
+      }
       dampLeft[index] = outLeft * (1.0 - Self.damping) + dampLeft[index] * Self.damping
-      combLeft[index][combIndex] = feedLeft + dampLeft[index] * feedbackLeft[index]
+      combLeft[index][combIndex] = feedLeft + dampLeft[index] * fbLeft
       sumLeft += outLeft
-      let outRight = combRight[index][(combIndex - delayRight[index] + Self.combCapacity) % Self.combCapacity]
       dampRight[index] = outRight * (1.0 - Self.damping) + dampRight[index] * Self.damping
-      combRight[index][combIndex] = feedRight + dampRight[index] * feedbackRight[index]
+      combRight[index][combIndex] = feedRight + dampRight[index] * fbRight
       sumRight += outRight
     }
     combIndex = (combIndex + 1) % Self.combCapacity
@@ -7664,8 +7836,21 @@ final class MirrorRoom {
     }
     allpassIndex = (allpassIndex + 1) % Self.allpassCapacity
 
-    left = diffusedLeft * Self.returnLevel
-    right = diffusedRight * Self.returnLevel
+    let returnLevel = Self.returnLevel * (1.0 - Self.wideReturnTrim * space)
+    left = diffusedLeft * returnLevel
+    right = diffusedRight * returnLevel
+    if wide {
+      var earlyLeft = 0.0
+      var earlyRight = 0.0
+      for tap in 0..<4 {
+        let sourceL = tap % 2 == 0 ? predelayLeft : predelayRight
+        let sourceR = tap % 2 == 0 ? predelayRight : predelayLeft
+        earlyLeft += sourceL[(predelayIndex - 1 - earlyFramesLeft[tap] + 2 * Self.predelayCapacity) % Self.predelayCapacity] * Self.earlyGains[tap]
+        earlyRight += sourceR[(predelayIndex - 1 - earlyFramesRight[tap] + 2 * Self.predelayCapacity) % Self.predelayCapacity] * Self.earlyGains[tap]
+      }
+      left += earlyLeft * Self.earlyLevel * space
+      right += earlyRight * Self.earlyLevel * space
+    }
     energy = Swift.max(energy, Swift.max(abs(left), abs(right)))
   }
 }

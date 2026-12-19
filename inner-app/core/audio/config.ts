@@ -42,6 +42,7 @@ export const PROCEDURAL_AUDIO_LIMITS = {
   mirrorChord: { min: 0, max: 1 },
   mirrorAir: { min: 0, max: 1 },
   mirrorAnchor: { min: 0, max: 1 },
+  mirrorSpace: { min: 0, max: 1 },
   mirrorAnchorMinS: { min: 0, max: 7_200 },
   mirrorAnchorMaxS: { min: 0, max: 7_200 },
 } as const;
@@ -89,13 +90,13 @@ const arrivalCarrier = (value: number) =>
   value <= 0 ? 0 : clamp(value, PROCEDURAL_AUDIO_LIMITS.binauralCarrierHz.min, PROCEDURAL_AUDIO_LIMITS.binauralCarrierHz.max);
 
 /** One of the Mirror world's bright levels, kept within its limits and left out when 0. */
-function bright<K extends 'mirrorGlassLow' | 'mirrorGlassHigh' | 'mirrorChord' | 'mirrorAir' | 'mirrorAnchor' | 'mirrorAnchorMinS' | 'mirrorAnchorMaxS'>(key: K, raw: number | undefined): Partial<Record<K, number>> {
+function bright<K extends 'mirrorGlassLow' | 'mirrorGlassHigh' | 'mirrorChord' | 'mirrorAir' | 'mirrorAnchor' | 'mirrorSpace' | 'mirrorAnchorMinS' | 'mirrorAnchorMaxS'>(key: K, raw: number | undefined): Partial<Record<K, number>> {
   const level = clamp(raw ?? 0, PROCEDURAL_AUDIO_LIMITS[key].min, PROCEDURAL_AUDIO_LIMITS[key].max);
   return level > 0 ? ({ [key]: level } as Record<K, number>) : {};
 }
 
 /** The stack and bright fields, only the ones that are on, so a world that never asks for a stack serialises exactly as it always did. */
-function stackFields(value: Partial<ProceduralAudioConfig>): Pick<ProceduralAudioConfig, 'binauralStack' | 'binauralArrivalCarrierHz' | 'binauralArrivalDeltaHz' | 'binauralArrivalMix' | 'mirrorGlassLow' | 'mirrorGlassHigh' | 'mirrorChord' | 'mirrorAir' | 'mirrorAnchor' | 'mirrorAnchorMinS' | 'mirrorAnchorMaxS'> {
+function stackFields(value: Partial<ProceduralAudioConfig>): Pick<ProceduralAudioConfig, 'binauralStack' | 'binauralArrivalCarrierHz' | 'binauralArrivalDeltaHz' | 'binauralArrivalMix' | 'mirrorGlassLow' | 'mirrorGlassHigh' | 'mirrorChord' | 'mirrorAir' | 'mirrorAnchor' | 'mirrorSpace' | 'mirrorAnchorMinS' | 'mirrorAnchorMaxS'> {
   const limits = PROCEDURAL_AUDIO_LIMITS;
   const stack = clamp(value.binauralStack ?? 0, limits.binauralStack.min, limits.binauralStack.max);
   const carrier = arrivalCarrier(value.binauralArrivalCarrierHz ?? 0);
@@ -111,6 +112,7 @@ function stackFields(value: Partial<ProceduralAudioConfig>): Pick<ProceduralAudi
     ...bright('mirrorChord', value.mirrorChord),
     ...bright('mirrorAir', value.mirrorAir),
     ...bright('mirrorAnchor', value.mirrorAnchor),
+    ...bright('mirrorSpace', value.mirrorSpace),
     ...bright('mirrorAnchorMinS', value.mirrorAnchorMinS),
     ...bright('mirrorAnchorMaxS', value.mirrorAnchorMaxS),
   };

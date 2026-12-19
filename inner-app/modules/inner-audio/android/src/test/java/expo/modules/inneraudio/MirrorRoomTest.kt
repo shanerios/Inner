@@ -73,4 +73,19 @@ class MirrorRoomTest {
     val low = (1..8).sumOf { band(l, 300.0 + 250 * it).let { v -> v * v } }
     assertTrue("high/low ${db(sqrt(high / low))} dB", db(sqrt(high / low)) > -12.0)
   }
+
+  @Test fun theWideRoomRingsLongerStaysFiniteAndEndsInSilence() {
+    fun tail(space: Double): DoubleArray {
+      val room = MirrorRoom()
+      val n = (20.0 * sr).toInt(); val out = DoubleArray(n)
+      for (i in 0 until n) { room.render(sr, if (i == 0) 1.0 else 0.0, if (i == 0) 1.0 else 0.0, space); out[i] = room.left; assertTrue(room.left.isFinite()) }
+      return out
+    }
+    val near = tail(0.0); val wide = tail(1.0)
+    val nearFall = db(window(near, 1.0, 1.25) / window(near, 3.0, 3.25)) / 2.0
+    val wideFall = db(window(wide, 1.0, 1.25) / window(wide, 3.0, 3.25)) / 2.0
+    println("[room] fall dB/s near=$nearFall wide=$wideFall")
+    assertTrue("wide falls slower: $nearFall vs $wideFall", wideFall < nearFall * 0.8)
+    assertTrue("and still ends", window(wide, 18.0, 19.0) < window(wide, 1.0, 1.25) * 0.01)
+  }
 }

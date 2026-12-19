@@ -35,8 +35,8 @@ describe("the Mirror world's glass, chord and air", () => {
   });
 
   it('are mixed into the bed of both engines, reset with every journey, and breathe with the binaural layer', () => {
-    expect(engine).toContain('mirrorGlass.render(sampleRate, target.mirrorGlassLow, target.mirrorGlassHigh, target.mirrorChord, target.mirrorAir, binauralBreath.gain)');
-    expect(swiftAll).toContain('mirrorGlass.render(sampleRate: sampleRate, glassLow: target.mirrorGlassLow, glassHigh: target.mirrorGlassHigh, chord: target.mirrorChord, air: target.mirrorAir, breath: binauralBreath.gain)');
+    expect(engine).toContain('mirrorGlass.render(sampleRate, target.mirrorGlassLow, target.mirrorGlassHigh, target.mirrorChord, target.mirrorAir, binauralBreath.gain, target.mirrorSpace)');
+    expect(swiftAll).toContain('mirrorGlass.render(sampleRate: sampleRate, glassLow: target.mirrorGlassLow, glassHigh: target.mirrorGlassHigh, chord: target.mirrorChord, air: target.mirrorAir, breath: binauralBreath.gain, space: target.mirrorSpace)');
     for (const source of [engine, swiftAll]) {
       expect(source).toContain('shapedEnvironmentLeft + mirrorGlass.left + mirrorWalk.left + mirrorRoom.left) * voiceBedGain');
       expect(source).toContain('shapedEnvironmentRight + mirrorGlass.right + mirrorWalk.right + mirrorRoom.right) * voiceBedGain');
@@ -177,7 +177,7 @@ describe("the Mirror world's room", () => {
       ['dampLeft[index] = outLeft * (1.0 - DAMPING) + dampLeft[index] * DAMPING', 'dampLeft[index] = outLeft * (1.0 - Self.damping) + dampLeft[index] * Self.damping'],
       ['lineLeft[allpassIndex] = diffusedLeft + heardLeft * ALLPASS_GAIN', 'allpassLeft[index][allpassIndex] = diffusedLeft + heardLeft * Self.allpassGain'],
       ['diffusedLeft = heardLeft - diffusedLeft', 'diffusedLeft = heardLeft - diffusedLeft'],
-      ['left = diffusedLeft * RETURN_LEVEL', 'left = diffusedLeft * Self.returnLevel'],
+      ['left = diffusedLeft * returnLevel', 'left = diffusedLeft * returnLevel'],
     ]) {
       expect(roomKt).toContain(kotlin);
       expect(roomSwift).toContain(swift);
@@ -227,8 +227,8 @@ describe("the Mirror's walk through the glass", () => {
     expect(swiftAll).toContain('mirrorWalk.trigger(shape: walkFire.shape, pitchHz: walkFire.pitchHz, gainScale: walkFire.gainScale, swellSeconds: walkFire.swellSeconds)');
     expect(engine.match(/mirrorWalk\.reset\(\)/g)?.length).toBe(2);
     expect(swiftAll.match(/mirrorWalk\.reset\(\)/g)?.length).toBe(2);
-    expect(engine).toContain('mirrorRoom.render(sampleRate, mirrorGlass.sendLeft + mirrorWalk.sendLeft, mirrorGlass.sendRight + mirrorWalk.sendRight)');
-    expect(swiftAll).toContain('mirrorRoom.render(sampleRate: sampleRate, inLeft: mirrorGlass.sendLeft + mirrorWalk.sendLeft, inRight: mirrorGlass.sendRight + mirrorWalk.sendRight)');
+    expect(engine).toContain('mirrorRoom.render(sampleRate, mirrorGlass.sendLeft + mirrorWalk.sendLeft, mirrorGlass.sendRight + mirrorWalk.sendRight, mirrorGlass.spaceNow)');
+    expect(swiftAll).toContain('mirrorRoom.render(sampleRate: sampleRate, inLeft: mirrorGlass.sendLeft + mirrorWalk.sendLeft, inRight: mirrorGlass.sendRight + mirrorWalk.sendRight, space: mirrorGlass.spaceNow)');
     expect(engine).toContain('mirrorGlass.left + mirrorWalk.left + mirrorRoom.left)');
     expect(swiftAll).toContain('mirrorGlass.right + mirrorWalk.right + mirrorRoom.right)');
     expect(records).toContain('@Field var pitchHz: Double = 0.0');
@@ -238,5 +238,36 @@ describe("the Mirror's walk through the glass", () => {
   it('does no per-sample allocation', () => {
     const body = walkKt.slice(walkKt.indexOf('fun render(sampleRate'));
     expect(body).not.toMatch(/DoubleArray\(|ArrayList|mutableListOf|listOf\(/);
+  });
+});
+
+describe('the Mirror space level', () => {
+  const glassKt = fs.readFileSync(path.join(dir, 'MirrorGlass.kt'), 'utf8');
+  const roomKt = fs.readFileSync(path.join(dir, 'MirrorRoom.kt'), 'utf8');
+  const swift = swiftAll;
+
+  it('uses the same numbers in both engines', () => {
+    for (const [kotlin, swiftLine] of [
+      ['const val SPACE_PAN_LOW = 0.6', 'static let spacePanLow = 0.6'],
+      ['const val SPACE_PAN_HIGH = 0.92', 'static let spacePanHigh = 0.92'],
+      ['const val SPACE_DRIFT_PAN = 0.28', 'static let spaceDriftPan = 0.28'],
+      ['const val SPACE_DETUNE_CENTS = 0.7', 'static let spaceDetuneCents = 0.7'],
+      ['const val SPACE_WIDTH = 0.32', 'static let spaceWidth = 0.32'],
+      ['const val SPACE_FAR_DRY = 0.5', 'static let spaceFarDry = 0.5'],
+      ['const val SPACE_SEND_FAR = 0.55', 'static let spaceSendFar = 0.55'],
+      ['const val SPACE_SEND_NEAR = 0.25', 'static let spaceSendNear = 0.25'],
+      ['const val WIDE_RT60_SECONDS = 7.0', 'static let wideRt60Seconds = 7.0'],
+      ['const val EARLY_LEVEL = 0.16', 'static let earlyLevel = 0.16'],
+      ['const val WIDE_RETURN_TRIM = 0.4', 'static let wideReturnTrim = 0.4'],
+      ['const val MODULATION_DEPTH_SECONDS = 0.0004', 'static let modulationDepthSeconds = 0.0004'],
+    ]) {
+      expect(`${glassKt}\n${roomKt}`).toContain(kotlin);
+      expect(swift).toContain(swiftLine);
+    }
+  });
+
+  it('draws the space placement from its own stream, so the world without space is unchanged', () => {
+    expect(glassKt).toContain('private fun nextSpaceUnit()');
+    expect(swift).toContain('private func nextSpaceUnit()');
   });
 });
