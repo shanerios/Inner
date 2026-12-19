@@ -105,6 +105,7 @@ import { PostHogProvider, usePostHog } from 'posthog-react-native';
 import * as Application from 'expo-application';
 import { classifyBuild, initAnalytics, resolvePostHogConfig } from './core/analytics';
 import { initRevenueCatOnce } from './utils/revenueCat';
+import { loadLabEntitlementMode } from './core/labEntitlement';
 import { sanitizeSentryEvent, scrubBreadcrumb } from './core/sentrySanitizer';
 
 // One classification for the whole app: production, beta, internal, lab or dev. It tags every PostHog
@@ -336,6 +337,11 @@ export default Sentry.wrap(function App() {
   // get there first.
   useEffect(() => {
     initRevenueCatOnce().catch(() => {});
+  }, []);
+
+  // Inner Lab builds only: restore the entitlement switch's stored choice (does nothing in a production install).
+  useEffect(() => {
+    void loadLabEntitlementMode();
   }, []);
 
   // Start deferred deep-link resolution after React's first render instead of

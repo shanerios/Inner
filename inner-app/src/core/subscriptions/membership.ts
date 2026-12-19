@@ -1,5 +1,6 @@
 import Purchases from 'react-native-purchases';
 import { initRevenueCatOnce } from '../../../utils/revenueCat';
+import { labEntitlementOverride } from '../../../core/labEntitlement';
 import { ENTITLEMENT_ID } from './constants';
 
 /**
@@ -30,6 +31,9 @@ type ResolveOptions = {
 
 /** Never throws. Errors and timeouts resolve to `unknown`. */
 export async function resolveMembership(options: ResolveOptions = {}): Promise<MembershipStatus> {
+  // Inner Lab only (null everywhere else): the switch that lets premium content and its gate both be tested.
+  const forced = labEntitlementOverride();
+  if (forced) return forced;
   const now = options.now ?? Date.now;
   const cacheMs = options.cacheMs ?? MEMBERSHIP_CACHE_MS;
   const timeoutMs = options.timeoutMs ?? MEMBERSHIP_TIMEOUT_MS;

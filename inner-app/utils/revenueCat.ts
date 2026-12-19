@@ -1,6 +1,7 @@
 import Purchases, { LOG_LEVEL } from 'react-native-purchases';
 import { Platform } from 'react-native';
 import { linkPostHogIdentity } from '../core/revenueCatIdentity';
+import { labEntitlementOverride, withLabEntitlement } from '../core/labEntitlement';
 
 // ── RevenueCat init ───────────────────────────────────────────────────────────
 // Configured once from the App startup effect, and again on demand by any reader or paywall that gets
@@ -86,6 +87,9 @@ export function initRevenueCatOnce(): Promise<boolean> {
  */
 export function getCustomerInfoReady() {
   ensureRevenueCatConfigured();
+  // Inner Lab only (null everywhere else): read the real info with the Inner entitlement forced on or off.
+  const forced = labEntitlementOverride();
+  if (forced) return withLabEntitlement(() => Purchases.getCustomerInfo(), forced);
   return Purchases.getCustomerInfo();
 }
 

@@ -58,6 +58,7 @@ import { loadNightRecords } from '../core/nightRecords';
 import { derivePracticeState, type PracticeStateV1 } from '../core/practiceState';
 import { openPaywall } from '../src/core/subscriptions/paywallController';
 import { resolveMembership, type MembershipStatus } from '../src/core/subscriptions/membership';
+import LabEntitlementSwitch from '../components/LabEntitlementSwitch';
 import { checkStartAccess, isPremiumOvernightEnvironment } from '../src/core/subscriptions/playbackPolicy';
 
 type OvernightEnvironment = Exclude<ProceduralEnvironment, 'none' | 'wind'>;
@@ -209,6 +210,19 @@ export default function OvernightJourneyScreen() {
     return () => { active = false; };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isExperimentNight]));
+
+  // Inner Lab only: after the entitlement switch changes, read the membership again and apply it as a focus would.
+  const applyLabEntitlement = async () => {
+    const status = await resolveMembership();
+    setMembership(status);
+    const current = environmentRef.current;
+    if (status === 'member') {
+      setEnvironmentNotice(null);
+    } else if (status !== 'unknown' && isPremiumOvernightEnvironment(current) && !isExperimentNight) {
+      setEnvironment('ocean');
+      setEnvironmentNotice(`${environmentLabel(current)} is part of Inner: Deeper, so Ocean is selected.`);
+    }
+  };
 
   const selectEnvironment = async (id: OvernightEnvironment) => {
     if (!isPremiumOvernightEnvironment(id)) {
@@ -837,6 +851,7 @@ export default function OvernightJourneyScreen() {
 
         {INNER_LAB_BUILD ? (
           <View style={styles.developmentTools}>
+            <LabEntitlementSwitch onChange={() => { void applyLabEntitlement(); }} />
             <Pressable
               onPress={() => setAccelerated(value => !value)}
               style={[styles.testMode, accelerated && styles.testModeSelected]}
@@ -971,7 +986,7 @@ const styles = StyleSheet.create({
   readyReview: { color: '#81798D', fontFamily: 'Inter-ExtraLight', fontSize: 8, lineHeight: 13, textAlign: 'center', marginTop: 9 },
   begin: { width: 214, minHeight: 47, alignSelf: 'center', alignItems: 'center', justifyContent: 'center', marginTop: 22, borderRadius: 24, borderWidth: 1, borderColor: 'rgba(218,207,255,0.65)', backgroundColor: 'rgba(95,73,157,0.44)' },
   beginText: { color: '#F3EEFF', fontFamily: 'Inter-Medium', fontSize: 10, letterSpacing: 1.65 },
-  developmentTools: { width: 240, alignSelf: 'center', marginTop: 18 },
+  developmentTools: { width: 330, maxWidth: '100%', alignSelf: 'center', marginTop: 18 },
   testMode: { width: '100%', maxWidth: 330, alignSelf: 'center', alignItems: 'center', paddingHorizontal: 16, paddingVertical: 12, borderRadius: 16, borderWidth: 1, borderColor: 'rgba(190,174,238,0.22)', backgroundColor: 'rgba(7,8,19,0.6)' },
   testModeSelected: { borderColor: 'rgba(205,194,255,0.7)', backgroundColor: 'rgba(105,83,171,0.35)' },
   testModeTitle: { color: '#C8BDF1', fontFamily: 'Inter-Medium', fontSize: 8, letterSpacing: 1.35 },
