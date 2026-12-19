@@ -10,7 +10,7 @@ Current production baseline: Inner 3.6 · Android version code 73 live · iOS bu
 - A new 48-second introduction to Inner, with a spoken voice and sound that steps through a mirror. New visitors are offered it in the first welcome, which also points to The Induction as the longer, more immersive introduction. It is listed in Lucid Journeys above The Induction.
 - A new overnight world, the Mirror, for members: glass notes with long tails through the early night, a recurring walk through the glass that gives way to the soft bed as you sleep, and a space that is wider and deeper than before. It is in the world picker for overnight journeys and in the Journey Creator.
 - Overnight journeys no longer begin with a tone that swells and fades away, and the faint 528 Hz tone under the overnight worlds has been removed. Live Mix keeps its tone control.
-- Ocean, Forest and Fire overnight journeys sound wider and more spacious, with sounds that lean slowly from side to side and a larger room around them. The same applies to custom journeys in those worlds.
+- Ocean, Forest and Fire overnight journeys sound wider and more spacious, with sounds that lean slowly from side to side and a larger room around them. Temple, Cosmic and Abyssal Glass get a gentler version of the same. The same applies to custom journeys in those worlds.
 
 ## Inner 3.6.1 — iOS build 2091 · Android version code 74
 
