@@ -128,6 +128,7 @@ describe('The Mirror introduction', () => {
 
   it('carries captions for the same words at the same moments', () => {
     expect(MIRROR_INTRO_JOURNEY.timeline.guidance!.map(cue => cue.atMs)).toEqual([3_900, 10_400, 20_740, 35_690, 37_440, 41_750]);
+    expect(MIRROR_INTRO_JOURNEY.timeline.guidance![4].prompt).toBe('Your overnight companion for the edge of consciousness.');
   });
 });
 

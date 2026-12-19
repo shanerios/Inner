@@ -132,7 +132,7 @@ export const MIRROR_INTRO_EVENTS: readonly Placed[] = [
   // 35.69 s: "Inner." and the shared bell at 36.25 s.
   { id: 'mirror-name', atSeconds: 35.69 - VOICE_LEAD, type: 'voice', clipId: MIRROR_INTRO_VOICE_CLIP_IDS.inner },
   { id: 'mirror-bell', atSeconds: 36.25, type: 'cue', signalGainScale: BELL_GAIN_SCALE },
-  // 37.44 s: "An overnight companion for the edge of consciousness."
+  // 37.44 s: "Your overnight companion for the edge of consciousness."
   { id: 'mirror-descriptor', atSeconds: 37.44 - VOICE_LEAD, type: 'voice', clipId: MIRROR_INTRO_VOICE_CLIP_IDS.descriptor },
   // 41.75 s: "See what's waiting."
   { id: 'mirror-see', atSeconds: 41.75 - VOICE_LEAD, type: 'voice', clipId: MIRROR_INTRO_VOICE_CLIP_IDS.see },
@@ -187,7 +187,7 @@ export const MIRROR_INTRO_JOURNEY: FactoryAudioJourney = {
       { id: 'mirror-2', atMs: 10_400, heading: 'Inner', prompt: 'Most people think sleep is where the day ends.' },
       { id: 'mirror-3', atMs: 20_740, heading: 'Inner', prompt: 'Tonight, wake up inside it.' },
       { id: 'mirror-4', atMs: 35_690, heading: 'Inner', prompt: 'Inner.' },
-      { id: 'mirror-5', atMs: 37_440, heading: 'Inner', prompt: 'An overnight companion for the edge of consciousness.' },
+      { id: 'mirror-5', atMs: 37_440, heading: 'Inner', prompt: 'Your overnight companion for the edge of consciousness.' },
       { id: 'mirror-6', atMs: 41_750, heading: 'Inner', prompt: 'See what’s waiting.' },
     ],
   },
