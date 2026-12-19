@@ -117,6 +117,14 @@ export type ProceduralAudioConfig = {
   binauralArrivalDeltaHz?: number;
   /** 0 = only the first stack sounds, 1 = only the second; between, a linear crossfade over the stage transition. */
   binauralArrivalMix?: number;
+  /**
+   * The Mirror world's bright layer, each 0 to 1 and left out when 0: the low glass (440 Hz family), the high glass (880 Hz
+   * family), the arrival chord and the arrival air. Every other world leaves them out.
+   */
+  mirrorGlassLow?: number;
+  mirrorGlassHigh?: number;
+  mirrorChord?: number;
+  mirrorAir?: number;
   /** Adds quiet upper harmonics that imply a lower environmental fundamental. */
   harmonicTranslation: number;
   templeGain: number;

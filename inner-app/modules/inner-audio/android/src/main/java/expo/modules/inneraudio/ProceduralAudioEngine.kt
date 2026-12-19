@@ -64,6 +64,11 @@ internal data class AudioParameters(
   var binauralArrivalCarrierHz: Double = 0.0,
   var binauralArrivalDeltaHz: Double = 0.0,
   var binauralArrivalMix: Double = 0.0,
+  /** The Mirror world's bright layer, each 0 to 1: the low and high glass, the arrival chord and the arrival air. See MirrorGlass. */
+  var mirrorGlassLow: Double = 0.0,
+  var mirrorGlassHigh: Double = 0.0,
+  var mirrorChord: Double = 0.0,
+  var mirrorAir: Double = 0.0,
   var sleepEndMs: Double? = null,
 ) {
   fun setFrom(other: AudioParameters) {
@@ -103,6 +108,10 @@ internal data class AudioParameters(
     binauralArrivalCarrierHz = other.binauralArrivalCarrierHz
     binauralArrivalDeltaHz = other.binauralArrivalDeltaHz
     binauralArrivalMix = other.binauralArrivalMix
+    mirrorGlassLow = other.mirrorGlassLow
+    mirrorGlassHigh = other.mirrorGlassHigh
+    mirrorChord = other.mirrorChord
+    mirrorAir = other.mirrorAir
     sleepEndMs = other.sleepEndMs
   }
 }
@@ -392,6 +401,8 @@ object ProceduralAudioEngine {
   private val bedDrift = BedDrift()
   private val binauralBreath = BinauralBreath()
   private val binauralStack = BinauralStack()
+  private val mirrorGlass = MirrorGlass()
+  private val mirrorRoom = MirrorRoom()
   private var cosmicEnvelope = 0.0
   private val cosmicModel = CosmicModel()
   private val worldSalience = WorldSalienceScheduler()
@@ -826,6 +837,8 @@ object ProceduralAudioEngine {
     bedDrift.reset(XORSHIFT_SEED)
     binauralBreath.reset(XORSHIFT_SEED)
     binauralStack.reset()
+    mirrorGlass.reset(XORSHIFT_SEED)
+    mirrorRoom.reset()
     cosmicEnvelope = 0.0
     cosmicModel.reset(XORSHIFT_SEED, sampleRate)
     worldSalience.reset(sampleRate)
@@ -953,6 +966,8 @@ object ProceduralAudioEngine {
       bedDrift.reset(activeTimeline.seed)
       binauralBreath.reset(activeTimeline.seed)
       binauralStack.reset()
+      mirrorGlass.reset(activeTimeline.seed)
+      mirrorRoom.reset()
       cosmicModel.reset(activeTimeline.seed, sampleRate)
       worldSalience.reset(sampleRate)
       resetThresholdShift()
@@ -1256,6 +1271,8 @@ object ProceduralAudioEngine {
       val speakerPulse = binauralStack.speaker * binauralLevel * spatialRoom
       val leftEntrainment = binauralStack.left * binauralLevel * spatialRoom * privateOutputMix + speakerPulse * (1 - privateOutputMix)
       val rightEntrainment = binauralStack.right * binauralLevel * spatialRoom * privateOutputMix + speakerPulse * (1 - privateOutputMix)
+      mirrorGlass.render(sampleRate, target.mirrorGlassLow, target.mirrorGlassHigh, target.mirrorChord, target.mirrorAir, binauralBreath.gain)
+      mirrorRoom.render(sampleRate, mirrorGlass.sendLeft, mirrorGlass.sendRight)
       val thresholdDepth = threshold?.depth ?: 0.0
       val thresholdMotion = threshold?.motion ?: 0.0
       val harmonicTranslation = nextHarmonicTranslation(target)
@@ -1295,8 +1312,8 @@ object ProceduralAudioEngine {
       val voiceDuckTarget = if (voiceActive) VOICE_BED_DUCK else 1.0
       val voiceDuckStep = (1.0 - VOICE_BED_DUCK) / (sampleRate * if (voiceDuckTarget < voiceBedGain) VOICE_DUCK_ATTACK_SECONDS else VOICE_DUCK_RELEASE_SECONDS)
       voiceBedGain += clamp(voiceDuckTarget - voiceBedGain, -voiceDuckStep, voiceDuckStep)
-      val leftMix = ((leftCarrier + leftEntrainment + shapedNoiseLeft + shapedEnvironmentLeft) * voiceBedGain + cue.first + voice) * gains[3] * journeyFade * sleepGain * 0.32
-      val rightMix = ((rightCarrier + rightEntrainment + shapedNoiseRight + shapedEnvironmentRight) * voiceBedGain + cue.second + voice) * gains[3] * journeyFade * sleepGain * 0.32
+      val leftMix = ((leftCarrier + leftEntrainment + shapedNoiseLeft + shapedEnvironmentLeft + mirrorGlass.left + mirrorRoom.left) * voiceBedGain + cue.first + voice) * gains[3] * journeyFade * sleepGain * 0.32
+      val rightMix = ((rightCarrier + rightEntrainment + shapedNoiseRight + shapedEnvironmentRight + mirrorGlass.right + mirrorRoom.right) * voiceBedGain + cue.second + voice) * gains[3] * journeyFade * sleepGain * 0.32
       output[frame * 2] = softLimit(leftMix).toFloat()
       output[frame * 2 + 1] = softLimit(rightMix).toFloat()
       phases[0] = (phases[0] + tau * target.carrierHz / sampleRate) % tau
@@ -2117,6 +2134,10 @@ object ProceduralAudioEngine {
       binauralArrivalCarrierHz = if (raw.binauralArrivalCarrierHz <= 0.0) 0.0 else clamp(raw.binauralArrivalCarrierHz, 100.0, 500.0),
       binauralArrivalDeltaHz = clamp(raw.binauralArrivalDeltaHz, 0.0, 40.0),
       binauralArrivalMix = clamp(raw.binauralArrivalMix, 0.0, 1.0),
+      mirrorGlassLow = clamp(raw.mirrorGlassLow, 0.0, 1.0),
+      mirrorGlassHigh = clamp(raw.mirrorGlassHigh, 0.0, 1.0),
+      mirrorChord = clamp(raw.mirrorChord, 0.0, 1.0),
+      mirrorAir = clamp(raw.mirrorAir, 0.0, 1.0),
       sleepEndMs = sleepEndMs,
     )
   }
@@ -2247,6 +2268,10 @@ object ProceduralAudioEngine {
     output.binauralBreathVariation = lerp(from.binauralBreathVariation, to.binauralBreathVariation)
     output.binauralStack = lerp(from.binauralStack, to.binauralStack)
     output.binauralArrivalMix = lerp(from.binauralArrivalMix, to.binauralArrivalMix)
+    output.mirrorGlassLow = lerp(from.mirrorGlassLow, to.mirrorGlassLow)
+    output.mirrorGlassHigh = lerp(from.mirrorGlassHigh, to.mirrorGlassHigh)
+    output.mirrorChord = lerp(from.mirrorChord, to.mirrorChord)
+    output.mirrorAir = lerp(from.mirrorAir, to.mirrorAir)
     // 0 means "not set": a stage that has no second stack yet takes the next stage's, so the carrier never glides up from 0 Hz.
     output.binauralArrivalCarrierHz = if (from.binauralArrivalCarrierHz <= 0.0) to.binauralArrivalCarrierHz else if (to.binauralArrivalCarrierHz <= 0.0) from.binauralArrivalCarrierHz else lerp(from.binauralArrivalCarrierHz, to.binauralArrivalCarrierHz)
     output.binauralArrivalDeltaHz = if (from.binauralArrivalDeltaHz <= 0.0) to.binauralArrivalDeltaHz else if (to.binauralArrivalDeltaHz <= 0.0) from.binauralArrivalDeltaHz else lerp(from.binauralArrivalDeltaHz, to.binauralArrivalDeltaHz)

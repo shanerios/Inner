@@ -37,6 +37,10 @@ export const PROCEDURAL_AUDIO_LIMITS = {
   binauralArrivalCarrierHz: { min: 0, max: 500 },
   binauralArrivalDeltaHz: { min: 0, max: 40 },
   binauralArrivalMix: { min: 0, max: 1 },
+  mirrorGlassLow: { min: 0, max: 1 },
+  mirrorGlassHigh: { min: 0, max: 1 },
+  mirrorChord: { min: 0, max: 1 },
+  mirrorAir: { min: 0, max: 1 },
 } as const;
 
 export const DEFAULT_PROCEDURAL_AUDIO_CONFIG: ProceduralAudioConfig = {
@@ -81,8 +85,14 @@ const clamp = (value: number, min: number, max: number) =>
 const arrivalCarrier = (value: number) =>
   value <= 0 ? 0 : clamp(value, PROCEDURAL_AUDIO_LIMITS.binauralCarrierHz.min, PROCEDURAL_AUDIO_LIMITS.binauralCarrierHz.max);
 
-/** The stack fields, only the ones that are on, so a world that never asks for a stack serialises exactly as it always did. */
-function stackFields(value: Partial<ProceduralAudioConfig>): Pick<ProceduralAudioConfig, 'binauralStack' | 'binauralArrivalCarrierHz' | 'binauralArrivalDeltaHz' | 'binauralArrivalMix'> {
+/** One of the Mirror world's bright levels, kept within its limits and left out when 0. */
+function bright<K extends 'mirrorGlassLow' | 'mirrorGlassHigh' | 'mirrorChord' | 'mirrorAir'>(key: K, raw: number | undefined): Partial<Record<K, number>> {
+  const level = clamp(raw ?? 0, PROCEDURAL_AUDIO_LIMITS[key].min, PROCEDURAL_AUDIO_LIMITS[key].max);
+  return level > 0 ? ({ [key]: level } as Record<K, number>) : {};
+}
+
+/** The stack and bright fields, only the ones that are on, so a world that never asks for a stack serialises exactly as it always did. */
+function stackFields(value: Partial<ProceduralAudioConfig>): Pick<ProceduralAudioConfig, 'binauralStack' | 'binauralArrivalCarrierHz' | 'binauralArrivalDeltaHz' | 'binauralArrivalMix' | 'mirrorGlassLow' | 'mirrorGlassHigh' | 'mirrorChord' | 'mirrorAir'> {
   const limits = PROCEDURAL_AUDIO_LIMITS;
   const stack = clamp(value.binauralStack ?? 0, limits.binauralStack.min, limits.binauralStack.max);
   const carrier = arrivalCarrier(value.binauralArrivalCarrierHz ?? 0);
@@ -93,6 +103,10 @@ function stackFields(value: Partial<ProceduralAudioConfig>): Pick<ProceduralAudi
     ...(carrier > 0 ? { binauralArrivalCarrierHz: carrier } : {}),
     ...(delta > 0 ? { binauralArrivalDeltaHz: delta } : {}),
     ...(mix > 0 ? { binauralArrivalMix: mix } : {}),
+    ...bright('mirrorGlassLow', value.mirrorGlassLow),
+    ...bright('mirrorGlassHigh', value.mirrorGlassHigh),
+    ...bright('mirrorChord', value.mirrorChord),
+    ...bright('mirrorAir', value.mirrorAir),
   };
 }
 

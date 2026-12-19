@@ -40,6 +40,10 @@ class AudioConfigRecord : Record {
   @Field var binauralArrivalCarrierHz: Double = 0.0
   @Field var binauralArrivalDeltaHz: Double = 0.0
   @Field var binauralArrivalMix: Double = 0.0
+  @Field var mirrorGlassLow: Double = 0.0
+  @Field var mirrorGlassHigh: Double = 0.0
+  @Field var mirrorChord: Double = 0.0
+  @Field var mirrorAir: Double = 0.0
 }
 
 class SpatialEventRecord : Record {

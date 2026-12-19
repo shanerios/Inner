@@ -35,10 +35,10 @@ describe('voice guidance: both engines play and mix a recorded clip the same way
   });
 
   it('mixes the voice after the bed is eased down, ahead of the master gain and limiter', () => {
-    expect(kotlin).toContain('(leftCarrier + leftEntrainment + shapedNoiseLeft + shapedEnvironmentLeft) * voiceBedGain + cue.first + voice) * gains[3]');
-    expect(swift).toContain('(leftCarrier + leftEntrainment + shapedNoiseLeft + shapedEnvironmentLeft) * voiceBedGain + cue.left + voice) * gains[3]');
-    expect(kotlin).toContain('(rightCarrier + rightEntrainment + shapedNoiseRight + shapedEnvironmentRight) * voiceBedGain + cue.second + voice) * gains[3]');
-    expect(swift).toContain('(rightCarrier + rightEntrainment + shapedNoiseRight + shapedEnvironmentRight) * voiceBedGain + cue.right + voice) * gains[3]');
+    expect(kotlin).toContain('(leftCarrier + leftEntrainment + shapedNoiseLeft + shapedEnvironmentLeft + mirrorGlass.left + mirrorRoom.left) * voiceBedGain + cue.first + voice) * gains[3]');
+    expect(swift).toContain('(leftCarrier + leftEntrainment + shapedNoiseLeft + shapedEnvironmentLeft + mirrorGlass.left + mirrorRoom.left) * voiceBedGain + cue.left + voice) * gains[3]');
+    expect(kotlin).toContain('(rightCarrier + rightEntrainment + shapedNoiseRight + shapedEnvironmentRight + mirrorGlass.right + mirrorRoom.right) * voiceBedGain + cue.second + voice) * gains[3]');
+    expect(swift).toContain('(rightCarrier + rightEntrainment + shapedNoiseRight + shapedEnvironmentRight + mirrorGlass.right + mirrorRoom.right) * voiceBedGain + cue.right + voice) * gains[3]');
   });
 
   it('starts a clip once, reporting an unloaded clip or one that would overlap', () => {
