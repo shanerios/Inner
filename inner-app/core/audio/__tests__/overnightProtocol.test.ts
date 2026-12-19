@@ -1,3 +1,6 @@
+import { overnightJourney } from '../overnightJourney';
+import { toneGainForEnvironment } from '../config';
+import { compileAudioJourneyTimeline } from '../timeline';
 import { describe, expect, it } from '@jest/globals';
 import { DEFAULT_PROCEDURAL_AUDIO_CONFIG } from '../config';
 import { compileOvernightProtocol, createAcceleratedOvernightProtocol, createRecognitionOvernightProtocol } from '../overnightProtocol';
@@ -174,7 +177,7 @@ describe('overnight protocol', () => {
   });
 
   it.each(['temple', 'ocean', 'abyssal', 'forest', 'cosmic', 'fire'] as const)(
-    'keeps the carrier beneath the %s environment',
+    'plays no 528 Hz carrier under the %s environment',
     environment => {
       const result = compileOvernightProtocol(createRecognitionOvernightProtocol({
         sleepDurationMinutes: 8 * 60,
@@ -182,8 +185,7 @@ describe('overnight protocol', () => {
         signalId: 'chimes',
         cuePlan: 'gentle',
       }), DEFAULT_PROCEDURAL_AUDIO_CONFIG);
-      expect(result.phases[0].audioConfig.toneGain).toBe(0.01);
-      expect(result.phases[1].audioConfig.toneGain).toBe(0.01);
+      for (const phase of result.phases) expect(phase.audioConfig.toneGain ?? 0).toBe(0);
     },
   );
 
@@ -246,4 +248,17 @@ describe('overnight protocol', () => {
     source.phases[1].id = source.phases[0].id;
     expect(() => compileOvernightProtocol(source, DEFAULT_PROCEDURAL_AUDIO_CONFIG)).toThrow('unique');
   });
+});
+
+it('keeps no carrier in any stage of an environment night, and leaves the tone to Live Mix and Quiet', () => {
+  for (const environment of ['temple', 'ocean', 'abyssal', 'forest', 'cosmic', 'fire', 'mirror'] as const) {
+    const protocol = compileOvernightProtocol(createRecognitionOvernightProtocol({
+      sleepDurationMinutes: 480, environment, signalId: 'bell', cuePlan: 'standard',
+    }), DEFAULT_PROCEDURAL_AUDIO_CONFIG);
+    const timeline = compileAudioJourneyTimeline(overnightJourney(environment, 'gentle', protocol, false, 1).timeline, DEFAULT_PROCEDURAL_AUDIO_CONFIG);
+    for (const stage of timeline.stages) expect(stage.config.toneGain).toBe(0);
+    expect(toneGainForEnvironment(0.3, environment)).toBe(0);
+  }
+  // With no environment the tone is the sound itself, so it is left as set.
+  expect(toneGainForEnvironment(0.3, 'none')).toBe(0.3);
 });

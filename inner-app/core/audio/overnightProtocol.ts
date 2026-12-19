@@ -237,7 +237,7 @@ export function createRecognitionOvernightProtocol(options: RecognitionOvernight
         binauralBreathOutSeconds: field.breath.exhaleSeconds,
         binauralBreathVariation: field.breath.variation,
         masterGain: 0.58,
-        toneGain: 0.01,
+        toneGain: 0,
         ...identityPatch(profileEnvironment, 'preparation', feel),
         ...mirrorPatch(profileEnvironment, 'preparation', 0.12 * bed.noiseGainScale),
       },

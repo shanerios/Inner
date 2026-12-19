@@ -233,7 +233,8 @@ class OvernightFullNightTest {
     println("[start-tone] before=" + before.joinToString(",") { String.format("%.5f", it) })
     println("[start-tone] after=" + after.joinToString(",") { String.format("%.5f", it) })
     assertTrue("the old start swelled a 528 Hz tone: ${before.maxOrNull()}", before.maxOrNull()!! > 0.01)
-    assertTrue("a night now starts without it: ${after.maxOrNull()}", after.maxOrNull()!! < before.maxOrNull()!! / 4)
+    // Environment nights carry no 528 Hz carrier at all now, so nothing at that pitch sounds from the first half second on.
+    assertTrue("a night has no 528 Hz tone: ${after.maxOrNull()}", after.maxOrNull()!! < 0.0005)
   }
 
   private fun runFullNightScenario(fixtureFileName: String, tag: String, checkpointSessionId: String, authoredStages: Int = 13) {
