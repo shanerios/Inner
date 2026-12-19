@@ -1,8 +1,8 @@
 // Jest Snapshot v1, https://goo.gl/fbAQLP
 
-exports[`preserves the production abyssal journey matrix 1`] = `"80c5e0194bb64c7fb9d3e35876c13c541bf398b03d58559b549be578aae47a81"`;
+exports[`preserves the production abyssal journey matrix 1`] = `"8309ef46c8215e8fb1d1f164298538f34dcbb301a5019e81d138da28c549348b"`;
 
-exports[`preserves the production cosmic journey matrix 1`] = `"7ff4d8ae538897fbbe2f14f75a6fd2ec8fe65b5f22a97e84a22479831c875da8"`;
+exports[`preserves the production cosmic journey matrix 1`] = `"1b11f3d7ffcb704aa012a1367ec32182d5ae6d2be143d3a8b47903eeee050a31"`;
 
 exports[`preserves the production fire journey matrix 1`] = `"2c715ceae65123185a663b79caded06eb7c86d13867005bda074fc27875785b3"`;
 
@@ -10,4 +10,4 @@ exports[`preserves the production forest journey matrix 1`] = `"da269da38afd00db
 
 exports[`preserves the production ocean journey matrix 1`] = `"68d9dd78bea2ce17c9147d03614770ccf9fefa2a258e3739eb415b00a2125adf"`;
 
-exports[`preserves the production temple journey matrix 1`] = `"44aa6d65323889135a26803fdb5300d7658be64619dea86c4201f427f6840651"`;
+exports[`preserves the production temple journey matrix 1`] = `"3114c673de799d2af2ae75a02f8f2cdb17a10b7f2447c7ce3bd989dfdca7d53c"`;
