@@ -3882,7 +3882,7 @@ const openInnerFlame = useCallback(async () => {
           accessibilityLabel="Go to The Garden"
         >
           <Image
-            source={require('../assets/images/garden_nav.webp')}
+            source={require('../assets/images/garden_nav.png')}
             style={{ width: 60 * plaqueUi, height: 240 * plaqueUi }}
             resizeMode="contain"
           />
@@ -3897,7 +3897,7 @@ const openInnerFlame = useCallback(async () => {
           accessibilityLabel="Go to The Chambers"
         >
           <Image
-            source={require('../assets/images/chambers_nav.webp')}
+            source={require('../assets/images/chambers_nav.png')}
             style={{ width: 60 * plaqueUi, height: 240 * plaqueUi }}
             resizeMode="contain"
           />
@@ -3915,7 +3915,7 @@ const openInnerFlame = useCallback(async () => {
             style={{ width: '100%', elevation: 101 }}
           >
             <Image
-              source={require('../assets/images/archive_nav.webp')}
+              source={require('../assets/images/archive_nav.png')}
               style={{ width: '100%', height: undefined, aspectRatio: 2.2 }}
               resizeMode="contain"
             />

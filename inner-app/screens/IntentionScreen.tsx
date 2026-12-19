@@ -253,7 +253,7 @@ export default function IntentionScreen() {
   const ensureEssenceAssets = async () => {
     try {
       await Asset.loadAsync([
-        require('../assets/images/particle-overlay.webp'),
+        require('../assets/images/particle-overlay.png'),
       ]);
     } catch (e) {
       console.log('Essence asset prefetch error', e);

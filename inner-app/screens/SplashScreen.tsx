@@ -493,14 +493,14 @@ export default function SplashScreen() {
       {showFinalFrame && (
         <View style={StyleSheet.absoluteFill} pointerEvents="none">
           <Image
-            source={require('../assets/images/final-frame.webp')}
+            source={require('../assets/images/final-frame.png')}
             style={{ width: '100%', height: '100%' }}
             resizeMode="cover"
           />
         </View>
       )}
 
-      {/* Intro video — unmounts when done so final-frame image takes over */}
+      {/* Intro video — unmounts when done so final-frame PNG takes over */}
       {showVideo && (
         <View style={StyleSheet.absoluteFill} pointerEvents="box-none">
           <VideoView

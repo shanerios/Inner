@@ -20,7 +20,7 @@ export default function ExplorerWelcomeModal({ visible, onClose }: Props) {
     <Modal visible={visible} transparent animationType="fade" onRequestClose={onClose}>
       <View style={styles.overlay}>
         <ImageBackground
-          source={require('../assets/images/moon_modal.webp')}
+          source={require('../assets/images/moon_modal.png')}
           style={styles.tabletContainer}
           imageStyle={styles.tabletImage}
         >
