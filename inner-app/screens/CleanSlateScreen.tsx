@@ -20,6 +20,7 @@ import { registerPracticeActivity } from '../core/DailyRitual';
 import { saveThreadSignature } from '../src/core/threading/ThreadEngine';
 import { usePostHog } from 'posthog-react-native';
 import { useScale } from '../utils/scale';
+import { trackFirstPractice } from '../core/activationAnalytics';
 
 const CLEAN_SLATE_PREROLL_DONE = 'inner_clean_slate_preroll_done_v2';
 const CLEAN_SLATE_PREROLL_MS = 28000;  // ~28s micro prelude
@@ -78,6 +79,7 @@ export default function CleanSlateScreen({ navigation }: any) {
   const logRitualCompletionOnce = () => {
     if (hasLoggedPracticeRef.current) return;
     hasLoggedPracticeRef.current = true;
+    void trackFirstPractice('daily_ritual');
     posthog.capture('daily_ritual_completed', {
       ritual_id: 'clean_slate',
       completion_type: 'completed',
@@ -361,6 +363,7 @@ export default function CleanSlateScreen({ navigation }: any) {
       if (elapsed >= CLEAN_SLATE_EARLY_COMPLETE_MS) {
         if (!hasLoggedPracticeRef.current) {
           hasLoggedPracticeRef.current = true;
+          void trackFirstPractice('daily_ritual');
           posthog.capture('daily_ritual_completed', {
             ritual_id: 'clean_slate',
             completion_type: 'early_exit_credit',

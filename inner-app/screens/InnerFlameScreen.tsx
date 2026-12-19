@@ -20,6 +20,7 @@ import { useIntention } from '../core/IntentionProvider';
 import { registerPracticeActivity } from '../core/DailyRitual';
 import { saveThreadSignature } from '../src/core/threading/ThreadEngine';
 import { useScale } from '../utils/scale';
+import { trackFirstPractice } from '../core/activationAnalytics';
 
 const AnimatedLottieView = Animated.createAnimatedComponent(LottieView);
 
@@ -96,6 +97,7 @@ export default function InnerFlameScreen({ navigation }: InnerFlameScreenProps) 
   const logRitualCompletionOnce = () => {
     if (hasLoggedPracticeRef.current) return;
     hasLoggedPracticeRef.current = true;
+    void trackFirstPractice('daily_ritual');
     posthog.capture('daily_ritual_completed', {
       ritual_id: 'inner_flame',
       completion_type: 'completed',
@@ -535,6 +537,7 @@ export default function InnerFlameScreen({ navigation }: InnerFlameScreenProps) 
       if (elapsed >= INNER_FLAME_EARLY_COMPLETE_MS) {
         if (!hasLoggedPracticeRef.current) {
           hasLoggedPracticeRef.current = true;
+          void trackFirstPractice('daily_ritual');
           posthog.capture('daily_ritual_completed', {
             ritual_id: 'inner_flame',
             completion_type: 'early_exit_credit',

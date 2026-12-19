@@ -1,4 +1,5 @@
 import { track, trackOnce } from './analytics';
+import { trackFirstPractice } from './activationAnalytics';
 
 /** Same bar the Chamber events use: counted complete at 85% listened. */
 export const PRACTICE_COMPLETION_THRESHOLD = 0.85;
@@ -12,6 +13,7 @@ export function trackGuardianEnded(activityId: string, trackId: string, listened
   if (!(durationMs > 0)) return;
   const ratio = listenedMs / durationMs;
   if (ratio < PRACTICE_COMPLETION_THRESHOLD) return;
+  void trackFirstPractice('guardian');
   trackOnce(`${activityId}:guardian_completed`, 'guardian_practice_completed', {
     guardian_id: trackId,
     duration_s: Math.round(durationMs / 1000),

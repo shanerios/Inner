@@ -4,13 +4,23 @@ This is the working release-notes ledger for Inner. Add user-visible improvement
 
 ## Unreleased
 
-Current production baseline: Inner 3.6 · Android version code 73 live · iOS build 2089 in App Store review
+Current production baseline: Inner 3.6.1 · iOS build 2091 and Android version code 74, both live
 
 - The Induction is now offered only until you answer: skipping it or starting it means it no longer returns as a card on Home. It is still available in Lucid Journeys.
 - A new 48-second introduction to Inner, with a spoken voice and sound that steps through a mirror. New visitors are offered it in the first welcome, which also points to The Induction as the longer, more immersive introduction. It is listed in Lucid Journeys above The Induction.
 - A new overnight world, the Mirror, for members: glass notes with long tails through the early night, a recurring walk through the glass that gives way to the soft bed as you sleep, and a space that is wider and deeper than before. It is in the world picker for overnight journeys and in the Journey Creator.
 - Overnight journeys no longer begin with a tone that swells and fades away, and the faint 528 Hz tone under the overnight worlds has been removed. Live Mix keeps its tone control.
 - Ocean, Forest and Fire overnight journeys sound wider and more spacious, with sounds that lean slowly from side to side and a larger room around them. Temple, Cosmic and Abyssal Glass get a gentler version of the same. The same applies to custom journeys in those worlds.
+
+### Onboarding funnel analytics (Unreleased)
+
+- `intro_answered` reports how the 48-second introduction was answered, with `outcome` `completed`, `skipped` or `left_early`, plus `elapsed_s` and `progress_pct`. The detailed `intro_*` events are kept.
+- `tour_started` reports the Home walkthrough starting, and `tour_finished` reports it ending with `outcome` `completed` or `skipped`. The detailed `tour_completed` and `tour_skipped` are kept. Every tour event carries `source` (`auto` for the first run, `replay` from the Home "?" button), so replays stay out of first-run analysis. `tour_finished` and `tour_skipped` also carry `step` (1 to 8) and a stable `step_id` (`orb`, `guardians`, `guardian_hall`, `garden`, `chambers`, `dream_journal`, `aeris`, `archive`).
+- `first_practice_completed` fires once per install the first time a real practice is finished, with `kind` one of `chamber`, `daily_ritual`, `guardian`, `lucid_journey` or `overnight_journey`, and `since_start_s` since onboarding began. The 48-second introduction and The Induction never count.
+- New installs are tagged `onboarding_flow_version=intro_v1` on `onboarding_started`, `first_practice_completed` and every later event. Installs that began before this have no tag, so a filter on it leaves them out.
+- Funnel: `onboarding_started` → `intro_answered` → `tour_started` (`source=auto`) → `tour_finished` (`source=auto`) → `first_practice_completed`, filtered to `onboarding_flow_version=intro_v1`.
+- Privacy: these are structural events only. They carry an outcome, a source, a step, a duration or percentage, and a practice kind. They contain no journal, intention, dream-sign or other personal content, and add no new data collection.
+- Verification: typecheck clean; 1,041 tests passed and 2 skipped. Not yet checked in PostHog from a device build.
 
 ## Inner 3.6.1 — iOS build 2091 · Android version code 74
 

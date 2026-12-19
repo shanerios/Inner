@@ -22,6 +22,7 @@ import { registerPracticeActivity } from '../core/DailyRitual';
 import { saveThreadSignature } from '../src/core/threading/ThreadEngine';
 import { usePostHog } from 'posthog-react-native';
 import { useScale } from '../utils/scale';
+import { trackFirstPractice } from '../core/activationAnalytics';
 
 type PointZeroScreenProps = {
   navigation: any;
@@ -123,6 +124,7 @@ export default function PointZeroScreen({ navigation }: PointZeroScreenProps) {
   const logRitualCompletionOnce = () => {
     if (hasLoggedPracticeRef.current) return;
     hasLoggedPracticeRef.current = true;
+    void trackFirstPractice('daily_ritual');
     posthog.capture('daily_ritual_completed', {
       ritual_id: 'point_zero',
       completion_type: 'completed',
@@ -323,6 +325,7 @@ export default function PointZeroScreen({ navigation }: PointZeroScreenProps) {
       if (elapsed >= POINT_ZERO_EARLY_COMPLETE_MS) {
         if (!hasLoggedPracticeRef.current) {
           hasLoggedPracticeRef.current = true;
+          void trackFirstPractice('daily_ritual');
           posthog.capture('daily_ritual_completed', {
             ritual_id: 'point_zero',
             completion_type: 'early_exit_credit',

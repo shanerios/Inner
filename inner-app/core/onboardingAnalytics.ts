@@ -1,5 +1,5 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { track } from './analytics';
+import { ONBOARDING_FLOW_VERSION, registerOnboardingFlow, track } from './analytics';
 
 const STARTED_KEY = 'inner.analytics.onboardingStartedAt';
 const DONE_KEY = 'inner.analytics.onboardingCompleted';
@@ -13,7 +13,8 @@ export async function trackOnboardingStarted(): Promise<void> {
   try {
     if (await AsyncStorage.getItem(STARTED_KEY)) return;
     await AsyncStorage.setItem(STARTED_KEY, String(Date.now()));
-    track('onboarding_started');
+    await registerOnboardingFlow();
+    track('onboarding_started', { onboarding_flow_version: ONBOARDING_FLOW_VERSION });
   } catch {}
 }
 

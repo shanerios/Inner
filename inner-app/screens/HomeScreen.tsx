@@ -53,7 +53,8 @@ import InductionCard from '../components/InductionCard';
 import IntroWelcome from '../components/IntroWelcome';
 import { MIRROR_INTRO_JOURNEY } from '../core/audio/mirrorIntroJourney';
 import { advanceIntroStatus, EMPTY_INTRO_STATE, getIntroState, introOffered, recordIntroEntry, type IntroState } from '../core/introState';
-import { trackIntroListenPressed, trackIntroOffered, trackIntroSkipped } from '../core/introAnalytics';
+import { trackTourEnded, trackTourStarted, type TourSource } from '../core/tourAnalytics';
+import { trackIntroAnswered, trackIntroListenPressed, trackIntroOffered, trackIntroSkipped } from '../core/introAnalytics';
 import { INDUCTION_JOURNEY } from '../core/audio/inductionJourney';
 import {
   advanceInductionStatus,
@@ -963,9 +964,12 @@ const loop = Animated.loop(
   // True once the daily-ritual check has resolved without navigating away
   const [dailyChecked, setDailyChecked] = React.useState(false);
 
-  const startTour = React.useCallback(() => {
+  const tourSourceRef = React.useRef<TourSource>('auto');
+  const startTour = React.useCallback((source: TourSource = 'replay') => {
+    tourSourceRef.current = source;
     tourRef.current?.start();
     setTourRunning(true);
+    trackTourStarted(source);
   }, []);
 
   // --- The Induction: offered on Home, ahead of the tour ---
@@ -1018,7 +1022,7 @@ const loop = Animated.loop(
   useEffect(() => {
     if (homeWalkthroughLoading || !dailyChecked || inductionHoldsTheTour) return;
     if (shouldShowHomeHelper) {
-      const t = setTimeout(startTour, 900);
+      const t = setTimeout(() => startTour('auto'), 900);
       return () => clearTimeout(t);
     }
   }, [homeWalkthroughLoading, shouldShowHomeHelper, dailyChecked, inductionHoldsTheTour, startTour]);
@@ -1395,6 +1399,7 @@ const loop = Animated.loop(
   const handleSkipIntro = useCallback(async () => {
     try { await Haptics.selectionAsync(); } catch {}
     trackIntroSkipped(introState.entry ?? 'new');
+    trackIntroAnswered(introState.entry ?? 'new', 'skipped', 0, 0);
     setIntroState(await advanceIntroStatus('skipped'));
     setInductionState(await advanceInductionStatus('skipped'));
   }, [introState.entry]);
@@ -2880,7 +2885,8 @@ const openInnerFlame = useCallback(async () => {
     overlayColor="rgba(0,0,0,1)"
     overlayOpacity={0.82}
     onBackdropPress="continue"
-    onStop={() => {
+    onStop={({ index, isLast }) => {
+      trackTourEnded(isLast ? 'completed' : 'skipped', tourSourceRef.current, index);
       setTourRunning(false);
       // Skip can land while the orb is mid-demonstration (guardian state) —
       // leave the home screen the way the user found it.
@@ -2926,7 +2932,7 @@ const openInnerFlame = useCallback(async () => {
 
       {/* Top-left Home Help ("?") */}
       <Pressable
-        onPress={startTour}
+        onPress={() => startTour('replay')}
         accessibilityRole="button"
         accessibilityLabel="Open Home guide"
         accessibilityHint="Shows a short walkthrough of this screen"

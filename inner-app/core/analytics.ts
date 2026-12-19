@@ -104,6 +104,20 @@ const firedOnce = new Set<string>();
 
 export const INTERNAL_FLAG_KEY = 'inner.analytics.internal';
 
+/**
+ * Which onboarding an install went through, stored when onboarding starts and sent on every later event. Installs that
+ * began before it existed have none, so a filter on it excludes them without guessing.
+ */
+export const ONBOARDING_FLOW_VERSION = 'intro_v1';
+export const ONBOARDING_FLOW_KEY = 'inner.analytics.onboardingFlowVersion';
+
+export async function registerOnboardingFlow(): Promise<void> {
+  try {
+    await AsyncStorage.setItem(ONBOARDING_FLOW_KEY, ONBOARDING_FLOW_VERSION);
+    await client?.register?.({ onboarding_flow_version: ONBOARDING_FLOW_VERSION });
+  } catch {}
+}
+
 export function setAnalyticsClient(next: AnalyticsClient | null) {
   client = next;
 }
@@ -156,6 +170,10 @@ export async function initAnalytics(next: AnalyticsClient, buildChannel: BuildCh
   }
   try {
     await next.register?.({ build_channel: buildChannel, is_internal: internal });
+  } catch {}
+  try {
+    const flow = await AsyncStorage.getItem(ONBOARDING_FLOW_KEY);
+    if (flow) await next.register?.({ onboarding_flow_version: flow });
   } catch {}
 }
 

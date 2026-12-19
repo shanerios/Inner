@@ -55,6 +55,7 @@ import {
   FACTORY_AUDIO_JOURNEYS,
 } from '../core/audio';
 import type { AudioJourneyTimeline, ProceduralAudioConfig, ProceduralAudioPatch } from '../core/audio';
+import { trackFirstPractice } from '../core/activationAnalytics';
 import { createPracticeActivityId, finishPracticeActivity, recordPracticeActivity } from '../core/practiceHistory';
 
 type RouteParams = { id?: string; chamber?: string; trackId?: string; proceduralJourneyId?: string; openLiveMix?: boolean };
@@ -1318,6 +1319,7 @@ const STORAGE_KEY = `playback:${selectedTrack?.id || legacyId || 'default'}`;
                         const chamberId = selectedTrack?.id || legacyId || 'default';
 
                         // PostHog: Track chamber completion
+                        void trackFirstPractice('chamber');
                         posthog.capture('chamber_completed', {
                           chamber_id: chamberId,
                           duration_ms: dMs,

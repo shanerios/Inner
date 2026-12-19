@@ -40,7 +40,8 @@ import { resolveInductionVoiceClips } from '../core/audio/inductionVoice';
 import { resolveMirrorIntroVoiceClips } from '../core/audio/mirrorIntroVoice';
 import { MIRROR_INTRO_JOURNEY_ID } from '../core/audio/mirrorIntroJourney';
 import { advanceIntroStatus, getIntroState } from '../core/introState';
-import { trackIntroCompleted, trackIntroLeftEarly, trackIntroStarted } from '../core/introAnalytics';
+import { trackFirstPractice } from '../core/activationAnalytics';
+import { trackIntroAnswered, trackIntroCompleted, trackIntroLeftEarly, trackIntroStarted } from '../core/introAnalytics';
 import { markRecurringSignalPracticeCompleted } from '../core/recurringDreamSignals';
 import { INDUCTION_JOURNEY_ID } from '../core/audio/inductionJourney';
 import { advanceInductionStatus, getInductionState } from '../core/inductionState';
@@ -193,9 +194,12 @@ export default function LucidJourneyPlayerScreen() {
           if (outcome === 'completed') {
             const state = await advanceIntroStatus('completed');
             trackIntroCompleted(state.entry, introMs / 1000);
+            trackIntroAnswered(state.entry, 'completed', introMs / 1000, 100);
           } else {
             const state = await getIntroState();
-            trackIntroLeftEarly(state.entry, introMs > 0 ? (positionMs / introMs) * 100 : 0);
+            const progressPct = introMs > 0 ? (positionMs / introMs) * 100 : 0;
+            trackIntroLeftEarly(state.entry, progressPct, positionMs / 1000);
+            trackIntroAnswered(state.entry, 'left_early', positionMs / 1000, progressPct);
           }
         })().catch(() => {});
         return;
@@ -226,6 +230,9 @@ export default function LucidJourneyPlayerScreen() {
         positionOverrideMs ?? currentPositionRef.current,
         message,
       ).then(async () => {
+        if (outcome === 'completed' && journey.id !== MIRROR_INTRO_JOURNEY_ID && journey.id !== INDUCTION_JOURNEY_ID) {
+          void trackFirstPractice(journey.id.startsWith('overnight-') ? 'overnight_journey' : 'lucid_journey');
+        }
         const practicedSignalId = recognitionSignalIdRef.current;
         if (outcome === 'completed' && cueTrainingCompletedRef.current
           && journey.recognitionPractice && practicedSignalId) {
