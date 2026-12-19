@@ -62,7 +62,23 @@ export type AudioAumEvent = {
   direction: 'still' | 'approach' | 'retreat';
 };
 
-export type AudioSpatialEvent = AudioSwooshEvent | AudioCueEvent | AudioVoiceEvent | AudioFootstepsEvent | AudioAumEvent;
+/**
+ * One walk through the Mirror's glass: a tone swells in over `durationMs` (warped, leaning to one side), resolves clean as it
+ * crosses, then bounces about the stereo field like a dropped ball. `cross` is the introduction's large arrival;
+ * `small` is the quiet anchor for longer listening. Plays only in the Mirror world. Carried to the engines in the event's
+ * direction, signalGainScale (level, 1 = designed) and pitchHz (0 = 330 Hz) fields.
+ */
+export type AudioWalkEvent = {
+  id: string;
+  atMs: number;
+  type: 'walk';
+  direction: 'cross' | 'small';
+  durationMs: number;
+  signalGainScale?: number;
+  pitchHz?: number;
+};
+
+export type AudioSpatialEvent = AudioSwooshEvent | AudioCueEvent | AudioVoiceEvent | AudioFootstepsEvent | AudioAumEvent | AudioWalkEvent;
 
 export type ProceduralAudioConfig = {
   carrierHz: number;

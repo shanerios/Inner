@@ -60,6 +60,15 @@ export function compileAudioJourneyTimeline(
         }
         return { ...event, id: event.id.trim() };
       }
+      if (event.type === 'walk') {
+        if (event.direction !== 'cross' && event.direction !== 'small') {
+          throw new Error(`Audio journey walk event ${event.id} must be cross or small`);
+        }
+        if (!Number.isFinite(event.durationMs) || event.durationMs < 1_000 || event.durationMs > 12_000) {
+          throw new Error(`Audio journey walk event ${event.id} has an invalid swell`);
+        }
+        return { ...event, id: event.id.trim() };
+      }
       if (event.type === 'footsteps') {
         if (event.direction !== 'approach' && event.direction !== 'recede') {
           throw new Error(`Audio journey footsteps event ${event.id} must approach or recede`);

@@ -113,4 +113,14 @@ describe('audio journey timeline compiler', () => {
       ],
     }, DEFAULT_PROCEDURAL_AUDIO_CONFIG)).toThrow('unique');
   });
+
+  it('accepts a walk through the glass and rejects a malformed one', () => {
+    const journey = (event: any) => ({
+      id: 'w', title: 'W', stages: [{ id: 's', label: 'S', durationMs: 48_000, target: {}, spatialEvents: [event] }],
+    });
+    const ok = compileAudioJourneyTimeline(journey({ id: ' walk ', atMs: 16_000, type: 'walk', direction: 'cross', durationMs: 8_000, pitchHz: 330 }), DEFAULT_PROCEDURAL_AUDIO_CONFIG);
+    expect(ok.stages[0].spatialEvents[0]).toMatchObject({ id: 'walk', type: 'walk', direction: 'cross', durationMs: 8_000, pitchHz: 330 });
+    expect(() => compileAudioJourneyTimeline(journey({ id: 'w', atMs: 0, type: 'walk', direction: 'left', durationMs: 8_000 }), DEFAULT_PROCEDURAL_AUDIO_CONFIG)).toThrow(/cross or small/);
+    expect(() => compileAudioJourneyTimeline(journey({ id: 'w', atMs: 0, type: 'walk', direction: 'small', durationMs: 200 }), DEFAULT_PROCEDURAL_AUDIO_CONFIG)).toThrow(/invalid swell/);
+  });
 });

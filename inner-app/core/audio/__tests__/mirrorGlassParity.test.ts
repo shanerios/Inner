@@ -38,13 +38,11 @@ describe("the Mirror world's glass, chord and air", () => {
     expect(engine).toContain('mirrorGlass.render(sampleRate, target.mirrorGlassLow, target.mirrorGlassHigh, target.mirrorChord, target.mirrorAir, binauralBreath.gain)');
     expect(swiftAll).toContain('mirrorGlass.render(sampleRate: sampleRate, glassLow: target.mirrorGlassLow, glassHigh: target.mirrorGlassHigh, chord: target.mirrorChord, air: target.mirrorAir, breath: binauralBreath.gain)');
     for (const source of [engine, swiftAll]) {
-      expect(source).toContain('shapedEnvironmentLeft + mirrorGlass.left + mirrorRoom.left) * voiceBedGain');
-      expect(source).toContain('shapedEnvironmentRight + mirrorGlass.right + mirrorRoom.right) * voiceBedGain');
+      expect(source).toContain('shapedEnvironmentLeft + mirrorGlass.left + mirrorWalk.left + mirrorRoom.left) * voiceBedGain');
+      expect(source).toContain('shapedEnvironmentRight + mirrorGlass.right + mirrorWalk.right + mirrorRoom.right) * voiceBedGain');
     }
     expect(engine).toContain('mirrorGlass.reset(activeTimeline.seed)');
     expect(swiftAll).toContain('mirrorGlass.reset(seed: activeTimeline.seed)');
-    expect(engine).toContain('mirrorRoom.render(sampleRate, mirrorGlass.sendLeft, mirrorGlass.sendRight)');
-    expect(swiftAll).toContain('mirrorRoom.render(sampleRate: sampleRate, inLeft: mirrorGlass.sendLeft, inRight: mirrorGlass.sendRight)');
     expect(engine.match(/mirrorRoom\.reset\(\)/g)).toHaveLength(2);
     expect(swiftAll.match(/mirrorRoom\.reset\(\)/g)).toHaveLength(2);
     expect(engine.match(/mirrorGlass\.reset\(/g)).toHaveLength(2);
@@ -194,5 +192,51 @@ describe("the Mirror world's room", () => {
 
   it('is its own room, not the Temple hall', () => {
     expect(roomKt).not.toMatch(/templeSpace|hallScale|sanctumEnvelope/);
+  });
+});
+
+describe("the Mirror's walk through the glass", () => {
+  const walkKt = fs.readFileSync(path.join(dir, 'MirrorWalk.kt'), 'utf8');
+  const walkSwift = swiftAll.slice(swiftAll.indexOf('final class MirrorWalk'));
+  const camel = (name: string) => name.toLowerCase().replace(/_([a-z])/g, (_, c: string) => c.toUpperCase());
+  const numbers = (text: string) => (text.match(/-?\d+(?:\.\d+)?/g) ?? []).map(Number);
+
+  it('has the same constants and shape tables in both engines', () => {
+    const scalars = ['WALK_GAIN', 'PARTIAL_SECOND', 'PARTIAL_THIRD', 'PARTIAL_THIRD_RATIO', 'VOICE_LOW_PASS_HZ', 'SEND_LOW_PASS_HZ', 'DETUNE_WEIGHT',
+      'WOBBLE_CENTS_SLOW', 'WOBBLE_HZ_SLOW', 'WOBBLE_CENTS_FAST', 'WOBBLE_HZ_FAST', 'DRIVE', 'DRIVE_REFERENCE', 'SWELL_PAN', 'FIRST_GAP_SECONDS', 'GAP_RATIO',
+      'MIN_GAP_SECONDS', 'TAIL_SECONDS', 'BOUNCE_PAN', 'BOUNCE_PITCH_CENTS', 'BOUNCE_PITCH_DECAY', 'BOUNCE_PAN_DECAY', 'PAN_SETTLE_SECONDS', 'MAX_BOUNCES',
+      'BOOST_RAMP_SECONDS', 'DEFAULT_HZ', 'KIND_CROSS', 'KIND_SMALL'];
+    for (const name of scalars) {
+      const kt = walkKt.match(new RegExp(`const val ${name} = ([-\\d.]+)`));
+      const sw = walkSwift.match(new RegExp(`static let ${camel(name)} = ([-\\d.]+)`));
+      expect(kt?.[1]).toBeDefined();
+      expect(sw?.[1]).toBe(kt?.[1].replace(/_/g, '') ?? '');
+    }
+    const tables: Array<[string, string]> = [['DETUNE_CENTS', 'detuneCents'], ['SIDE', 'side'], ['FLOOR', 'floorLevel'], ['DECAY', 'decay'], ['BOOST', 'boost'],
+      ['DRY_SWELL', 'drySwell'], ['DRY_BOUNCE', 'dryBounce'], ['WET_SWELL', 'wetSwell'], ['WET_BOUNCE', 'wetBounce']];
+    for (const [kt, sw] of tables) {
+      const a = walkKt.match(new RegExp(`val ${kt} = doubleArrayOf\\(([^)]*)\\)`));
+      const b = walkSwift.match(new RegExp(`static let ${sw}: \\[Double\\] = \\[([^\\]]*)\\]`));
+      expect(a).not.toBeNull();
+      expect(numbers(b![1])).toEqual(numbers(a![1]));
+    }
+  });
+
+  it('is fired by a walk event, reset with every journey, and mixed through the Mirror room in both engines', () => {
+    expect(engine).toContain('mirrorWalk.trigger(walkFire.second.shape, walkFire.second.pitchHz, walkFire.second.gainScale, walkFire.second.swellSeconds)');
+    expect(swiftAll).toContain('mirrorWalk.trigger(shape: walkFire.shape, pitchHz: walkFire.pitchHz, gainScale: walkFire.gainScale, swellSeconds: walkFire.swellSeconds)');
+    expect(engine.match(/mirrorWalk\.reset\(\)/g)?.length).toBe(2);
+    expect(swiftAll.match(/mirrorWalk\.reset\(\)/g)?.length).toBe(2);
+    expect(engine).toContain('mirrorRoom.render(sampleRate, mirrorGlass.sendLeft + mirrorWalk.sendLeft, mirrorGlass.sendRight + mirrorWalk.sendRight)');
+    expect(swiftAll).toContain('mirrorRoom.render(sampleRate: sampleRate, inLeft: mirrorGlass.sendLeft + mirrorWalk.sendLeft, inRight: mirrorGlass.sendRight + mirrorWalk.sendRight)');
+    expect(engine).toContain('mirrorGlass.left + mirrorWalk.left + mirrorRoom.left)');
+    expect(swiftAll).toContain('mirrorGlass.right + mirrorWalk.right + mirrorRoom.right)');
+    expect(records).toContain('@Field var pitchHz: Double = 0.0');
+    expect(swiftAll).toContain('@Field var pitchHz = 0.0');
+  });
+
+  it('does no per-sample allocation', () => {
+    const body = walkKt.slice(walkKt.indexOf('fun render(sampleRate'));
+    expect(body).not.toMatch(/DoubleArray\(|ArrayList|mutableListOf|listOf\(/);
   });
 });

@@ -58,6 +58,7 @@ class SpatialEventRecord : Record {
   @Field var recoverySeconds: Double = 30.0
   @Field var cueFadeInMs: Double = 0.0
   @Field var clipId: String = ""
+  @Field var pitchHz: Double = 0.0
 }
 
 class VoiceClipRecord : Record {

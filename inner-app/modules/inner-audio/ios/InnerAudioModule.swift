@@ -67,6 +67,7 @@ struct SpatialEventRecord: Record {
   @Field var recoverySeconds = 30.0
   @Field var cueFadeInMs = 0.0
   @Field var clipId = ""
+  @Field var pitchHz = 0.0
 }
 
 struct VoiceClipRecord: Record {
@@ -179,6 +180,7 @@ private struct TimelineStage {
   let voiceEvents: [VoiceEvent]
   let footstepsEvents: [FootstepsEvent]
   let aumEvents: [AumEvent]
+  let walkEvents: [WalkEvent]
 }
 
 private struct VoiceEvent {
@@ -190,6 +192,15 @@ private struct VoiceEvent {
 private struct AumEvent {
   let atMs: Double
   let kind: Int
+}
+
+/// One walk through the Mirror's glass the journey calls at this point in a stage.
+private struct WalkEvent {
+  let atMs: Double
+  let shape: Int
+  let pitchHz: Double
+  let gainScale: Double
+  let swellSeconds: Double
 }
 
 /// A passage of footsteps the journey calls at this point in a stage.
@@ -371,6 +382,7 @@ final class ProceduralAudioEngine: NSObject {
   private let binauralStack = BinauralStack()
   private let mirrorGlass = MirrorGlass()
   private let mirrorRoom = MirrorRoom()
+  private let mirrorWalk = MirrorWalk()
   private var cosmicEnvelope = 0.0
   private let cosmicModel = CosmicModel()
   private let worldSalience = WorldSalienceScheduler()
@@ -426,6 +438,7 @@ final class ProceduralAudioEngine: NSObject {
   private var voiceTimelineThresholdMs = -1.0
   private var footstepsTimelineThresholdMs = -1.0
   private var aumTimelineThresholdMs = -1.0
+  private var walkTimelineThresholdMs = -1.0
   private var voiceActive = false
   private var voiceSamples: [Float] = []
   private var voiceRate = 0.0
@@ -689,6 +702,17 @@ final class ProceduralAudioEngine: NSObject {
           // The event's direction names its shape: still (the designed chant), approach, or retreat.
           let kind = event.direction == "approach" ? AumGesture.kindApproach : (event.direction == "retreat" ? AumGesture.kindRetreat : AumGesture.kindPlain)
           return AumEvent(atMs: event.atMs, kind: kind)
+        },
+        walkEvents: stage.spatialEvents.prefix(16).compactMap { event in
+          guard event.type == "walk", event.atMs >= 0 else { return nil }
+          // The event's direction names its shape: cross (the introduction's arrival) or small (the quiet anchor).
+          return WalkEvent(
+            atMs: event.atMs,
+            shape: event.direction == "small" ? MirrorWalk.kindSmall : MirrorWalk.kindCross,
+            pitchHz: event.pitchHz > 0 ? event.pitchHz : MirrorWalk.defaultHz,
+            gainScale: clamp(event.signalGainScale, 0, 2),
+            swellSeconds: clamp(event.durationMs / 1_000, 1, 12)
+          )
         }
       )
     }
@@ -882,6 +906,7 @@ final class ProceduralAudioEngine: NSObject {
     binauralBreath.reset(seed: 0x9e3779b97f4a7c15)
     mirrorGlass.reset(seed: 0x9e3779b97f4a7c15)
     mirrorRoom.reset()
+    mirrorWalk.reset()
     binauralStack.reset()
     cosmicEnvelope = 0
     cosmicModel.reset(seed: 0x9e3779b97f4a7c15, sampleRate: sampleRate)
@@ -930,6 +955,7 @@ final class ProceduralAudioEngine: NSObject {
     voiceTimelineThresholdMs = -1
     footstepsTimelineThresholdMs = -1
     aumTimelineThresholdMs = -1
+    walkTimelineThresholdMs = -1
     voiceActive = false
     voiceElapsedFrames = 0
     voiceBedGain = 1
@@ -1158,6 +1184,18 @@ final class ProceduralAudioEngine: NSObject {
   }
 
   /// The next footsteps event that has come due since `afterMs`, with its position in the whole timeline.
+  private func timelineWalkEvent(_ timeline: AudioTimeline, elapsedMs: Double, afterMs: Double) -> (atMs: Double, shape: Int, pitchHz: Double, gainScale: Double, swellSeconds: Double)? {
+    var cursor = 0.0
+    for stage in timeline.stages {
+      for event in stage.walkEvents {
+        let globalAtMs = cursor + event.atMs
+        if globalAtMs > afterMs && globalAtMs <= elapsedMs { return (globalAtMs, event.shape, event.pitchHz, event.gainScale, event.swellSeconds) }
+      }
+      cursor += stage.durationMs
+    }
+    return nil
+  }
+
   private func timelineFootstepsEvent(_ timeline: AudioTimeline, elapsedMs: Double, afterMs: Double) -> (atMs: Double, approach: Bool)? {
     var cursor = 0.0
     for stage in timeline.stages {
@@ -1288,6 +1326,7 @@ final class ProceduralAudioEngine: NSObject {
       binauralBreath.reset(seed: activeTimeline.seed)
       mirrorGlass.reset(seed: activeTimeline.seed)
       mirrorRoom.reset()
+      mirrorWalk.reset()
       binauralStack.reset()
       cosmicModel.reset(seed: activeTimeline.seed, sampleRate: sampleRate)
       worldSalience.reset(sampleRate: sampleRate)
@@ -1328,6 +1367,7 @@ final class ProceduralAudioEngine: NSObject {
       voiceTimelineThresholdMs = timelineStartFrame * 1_000 / sampleRate
       footstepsTimelineThresholdMs = timelineStartFrame * 1_000 / sampleRate
       aumTimelineThresholdMs = timelineStartFrame * 1_000 / sampleRate
+      walkTimelineThresholdMs = timelineStartFrame * 1_000 / sampleRate
       voiceActive = false
       voiceElapsedFrames = 0
       voiceBedGain = 1
@@ -1393,6 +1433,11 @@ final class ProceduralAudioEngine: NSObject {
          let aumFire = timelineAumEvent(activeTimeline, elapsedMs: timelineElapsedMs, afterMs: aumTimelineThresholdMs) {
         aumTimelineThresholdMs = aumFire.atMs
         aumChant.trigger(kind: aumFire.kind)
+      }
+      if let activeTimeline,
+         let walkFire = timelineWalkEvent(activeTimeline, elapsedMs: timelineElapsedMs, afterMs: walkTimelineThresholdMs) {
+        walkTimelineThresholdMs = walkFire.atMs
+        mirrorWalk.trigger(shape: walkFire.shape, pitchHz: walkFire.pitchHz, gainScale: walkFire.gainScale, swellSeconds: walkFire.swellSeconds)
       }
       worldSalience.beginFrame(suppressRareEvents: recognitionSpace != nil || cueActive)
       let orbitPhase = spatialSeconds * target.spatialRate * Double.pi * 2 / 60
@@ -1630,7 +1675,8 @@ final class ProceduralAudioEngine: NSObject {
       let leftEntrainment = binauralStack.left * binauralLevel * spatialRoom * privateOutputMix + speakerPulse * (1 - privateOutputMix)
       let rightEntrainment = binauralStack.right * binauralLevel * spatialRoom * privateOutputMix + speakerPulse * (1 - privateOutputMix)
       mirrorGlass.render(sampleRate: sampleRate, glassLow: target.mirrorGlassLow, glassHigh: target.mirrorGlassHigh, chord: target.mirrorChord, air: target.mirrorAir, breath: binauralBreath.gain)
-      mirrorRoom.render(sampleRate: sampleRate, inLeft: mirrorGlass.sendLeft, inRight: mirrorGlass.sendRight)
+      mirrorWalk.render(sampleRate: sampleRate)
+      mirrorRoom.render(sampleRate: sampleRate, inLeft: mirrorGlass.sendLeft + mirrorWalk.sendLeft, inRight: mirrorGlass.sendRight + mirrorWalk.sendRight)
       let thresholdDepth = threshold?.depth ?? 0
       let thresholdMotion = threshold?.motion ?? 0
       let harmonicTranslation = nextHarmonicTranslation(target)
@@ -1670,8 +1716,8 @@ final class ProceduralAudioEngine: NSObject {
       let voiceDuckTarget = voiceActive ? Self.voiceBedDuck : 1.0
       let voiceDuckStep = (1.0 - Self.voiceBedDuck) / (sampleRate * (voiceDuckTarget < voiceBedGain ? Self.voiceDuckAttackSeconds : Self.voiceDuckReleaseSeconds))
       voiceBedGain += clamp(voiceDuckTarget - voiceBedGain, -voiceDuckStep, voiceDuckStep)
-      let leftMix = ((leftCarrier + leftEntrainment + shapedNoiseLeft + shapedEnvironmentLeft + mirrorGlass.left + mirrorRoom.left) * voiceBedGain + cue.left + voice) * gains[3] * journeyFade * sleepGain * 0.32
-      let rightMix = ((rightCarrier + rightEntrainment + shapedNoiseRight + shapedEnvironmentRight + mirrorGlass.right + mirrorRoom.right) * voiceBedGain + cue.right + voice) * gains[3] * journeyFade * sleepGain * 0.32
+      let leftMix = ((leftCarrier + leftEntrainment + shapedNoiseLeft + shapedEnvironmentLeft + mirrorGlass.left + mirrorWalk.left + mirrorRoom.left) * voiceBedGain + cue.left + voice) * gains[3] * journeyFade * sleepGain * 0.32
+      let rightMix = ((rightCarrier + rightEntrainment + shapedNoiseRight + shapedEnvironmentRight + mirrorGlass.right + mirrorWalk.right + mirrorRoom.right) * voiceBedGain + cue.right + voice) * gains[3] * journeyFade * sleepGain * 0.32
       left[frame] = Float(softLimit(leftMix))
       right[frame] = Float(softLimit(rightMix))
       phases[0] = fmod(phases[0] + tau * target.carrierHz / sampleRate, tau)
@@ -7604,5 +7650,173 @@ final class MirrorRoom {
     left = diffusedLeft * Self.returnLevel
     right = diffusedRight * Self.returnLevel
     energy = Swift.max(energy, Swift.max(abs(left), abs(right)))
+  }
+}
+
+/// The Mirror's signature, a walk through the glass. The Kotlin `MirrorWalk` is the reference; this mirrors it.
+final class MirrorWalk {
+  static let kindCross = 0
+  static let kindSmall = 1
+  static let defaultHz = 330.0
+  static let walkGain = 0.034
+  static let partialSecond = 0.05
+  static let partialThird = 0.012
+  static let partialThirdRatio = 3.01
+  static let voiceLowPassHz = 1_400.0
+  static let sendLowPassHz = 1_800.0
+  static let detuneCents: [Double] = [0.0, 11.0, -13.0]
+  static let detuneWeight = 0.6
+  static let wobbleCentsSlow = 35.0
+  static let wobbleHzSlow = 1.1
+  static let wobbleCentsFast = 20.0
+  static let wobbleHzFast = 2.7
+  static let drive = 0.8
+  static let driveReference = 1.5
+  static let swellPan = 0.55
+  static let firstGapSeconds = 0.85
+  static let gapRatio = 0.9
+  static let minGapSeconds = 0.14
+  static let tailSeconds = 1.2
+  static let bouncePan = 0.75
+  static let bouncePitchCents = 25.0
+  static let bouncePitchDecay = 0.8
+  static let bouncePanDecay = 0.3
+  static let panSettleSeconds = 0.6
+  static let maxBounces = 40
+  static let side: [Double] = [-1.0, 1.0]
+  static let clean: [Bool] = [false, true]
+  static let floorLevel: [Double] = [0.2, 0.35]
+  static let decay: [Double] = [0.22, 0.3]
+  static let boost: [Double] = [5.0, 1.0]
+  static let boostRampSeconds = 1.5
+  static let drySwell: [Double] = [0.7, 0.45]
+  static let dryBounce: [Double] = [1.0, 0.7]
+  static let wetSwell: [Double] = [1.0, 1.0]
+  static let wetBounce: [Double] = [0.6, 1.0]
+
+  private(set) var left = 0.0
+  private(set) var right = 0.0
+  private(set) var sendLeft = 0.0
+  private(set) var sendRight = 0.0
+  private(set) var active = false
+
+  private let tau = Double.pi * 2
+  private var kind = 0
+  private var hz = MirrorWalk.defaultHz
+  private var gain = 0.0
+  private var swell = 8.0
+  private var age = 0.0
+  private var bounceIndex = 0
+  private var bounceTimes = [Double](repeating: 0, count: MirrorWalk.maxBounces)
+  private var bounceCount = 0
+  private var phases = [Double](repeating: 0, count: 9)
+  private var voiceLow = [Double](repeating: 0, count: 2)
+  private var sendLowLeft = [Double](repeating: 0, count: 2)
+  private var sendLowRight = [Double](repeating: 0, count: 2)
+
+  func reset() {
+    active = false
+    age = 0
+    bounceIndex = 0
+    for i in 0..<9 { phases[i] = 0 }
+    for i in 0..<2 { voiceLow[i] = 0; sendLowLeft[i] = 0; sendLowRight[i] = 0 }
+    left = 0; right = 0; sendLeft = 0; sendRight = 0
+  }
+
+  func trigger(shape: Int, pitchHz: Double, gainScale: Double, swellSeconds: Double) {
+    kind = shape == MirrorWalk.kindSmall ? MirrorWalk.kindSmall : MirrorWalk.kindCross
+    hz = Swift.min(880, Swift.max(110, pitchHz))
+    gain = MirrorWalk.walkGain * Swift.min(2, Swift.max(0, gainScale))
+    swell = Swift.min(12, Swift.max(1, swellSeconds))
+    bounceTimes[0] = swell
+    bounceCount = 1
+    var gap = MirrorWalk.firstGapSeconds
+    while gap > MirrorWalk.minGapSeconds && bounceCount < MirrorWalk.maxBounces {
+      bounceTimes[bounceCount] = bounceTimes[bounceCount - 1] + gap
+      bounceCount += 1
+      gap *= MirrorWalk.gapRatio
+    }
+    age = 0
+    bounceIndex = 0
+    for i in 0..<9 { phases[i] = 0 }
+    for i in 0..<2 { voiceLow[i] = 0; sendLowLeft[i] = 0; sendLowRight[i] = 0 }
+    active = true
+  }
+
+  private func smooth(_ x: Double) -> Double { x <= 0 ? 0 : (x >= 1 ? 1 : x * x * (3 - 2 * x)) }
+
+  func render(sampleRate: Double) {
+    if !active {
+      left = 0; right = 0; sendLeft = 0; sendRight = 0
+      return
+    }
+    let dt = 1 / sampleRate
+    let t = age
+    let tEnd = bounceTimes[bounceCount - 1]
+    if t >= tEnd + MirrorWalk.tailSeconds {
+      active = false
+      left = 0; right = 0; sendLeft = 0; sendRight = 0
+      return
+    }
+    let k = kind
+    let amplitude: Double
+    let warp: Double
+    let cents: Double
+    let pan: Double
+    if t < swell {
+      let u = t / swell
+      let s = sin(Double.pi / 2 * u)
+      amplitude = s * s
+      warp = MirrorWalk.clean[k] ? 0 : 1 - smooth((u - 0.5) / 0.5)
+      cents = warp * (MirrorWalk.wobbleCentsSlow * sin(tau * MirrorWalk.wobbleHzSlow * t) + MirrorWalk.wobbleCentsFast * sin(tau * MirrorWalk.wobbleHzFast * t))
+      pan = MirrorWalk.side[k] * MirrorWalk.swellPan * (1 - smooth(u))
+    } else {
+      let since = t - swell
+      while bounceIndex < bounceCount - 2 && t >= bounceTimes[bounceIndex + 1] { bounceIndex += 1 }
+      let rawSpan = bounceTimes[Swift.min(bounceIndex + 1, bounceCount - 1)] - bounceTimes[bounceIndex]
+      let span = rawSpan == 0 ? 1 : rawSpan
+      let u = Swift.min(1, (t - bounceTimes[bounceIndex]) / span)
+      let hump = 0.5 + 0.5 * cos(tau * u)
+      let taper = t > tEnd ? Swift.max(0, 1 - (t - tEnd) / MirrorWalk.tailSeconds) : 1
+      amplitude = exp(-since * MirrorWalk.decay[k]) * (MirrorWalk.floorLevel[k] + (1 - MirrorWalk.floorLevel[k]) * hump) * taper
+      warp = 0
+      cents = MirrorWalk.bouncePitchCents * exp(-since * MirrorWalk.bouncePitchDecay) * (hump - 0.5)
+      pan = -MirrorWalk.side[k] * MirrorWalk.bouncePan * cos(Double.pi * (Double(bounceIndex) + u)) * (0.4 + 0.6 * exp(-since * MirrorWalk.bouncePanDecay)) * smooth(since / MirrorWalk.panSettleSeconds)
+    }
+
+    var voice = 0.0
+    for copy in 0..<3 {
+      let weight = copy == 0 ? 1.0 : MirrorWalk.detuneWeight * warp
+      if weight <= 0 { continue }
+      let shifted = hz * pow(2.0, (cents + MirrorWalk.detuneCents[copy]) / 1200)
+      let base = copy * 3
+      phases[base] = (phases[base] + tau * shifted * dt).truncatingRemainder(dividingBy: tau)
+      phases[base + 1] = (phases[base + 1] + tau * shifted * 2 * dt).truncatingRemainder(dividingBy: tau)
+      phases[base + 2] = (phases[base + 2] + tau * shifted * MirrorWalk.partialThirdRatio * dt).truncatingRemainder(dividingBy: tau)
+      voice += weight * (sin(phases[base]) + MirrorWalk.partialSecond * sin(phases[base + 1]) + MirrorWalk.partialThird * sin(phases[base + 2]))
+    }
+    if warp > 0 { voice = tanh(voice * (1 + MirrorWalk.drive * warp)) / (1 + 0.6 * warp * (MirrorWalk.drive / MirrorWalk.driveReference)) }
+    let voiceCoefficient = 1 - exp(-tau * MirrorWalk.voiceLowPassHz * dt)
+    voiceLow[0] += voiceCoefficient * (voice - voiceLow[0])
+    voiceLow[1] += voiceCoefficient * (voiceLow[0] - voiceLow[1])
+    voice = voiceLow[1]
+
+    let lift = t < swell ? 1.0 : 1 + (MirrorWalk.boost[k] - 1) * smooth((t - swell) / MirrorWalk.boostRampSeconds)
+    voice *= amplitude * gain * lift
+    let angle = (pan + 1) * Double.pi / 4
+    let dry = t < swell ? MirrorWalk.drySwell[k] : MirrorWalk.dryBounce[k]
+    let wet = t < swell ? MirrorWalk.wetSwell[k] : MirrorWalk.wetBounce[k]
+    left = voice * dry * cos(angle)
+    right = voice * dry * sin(angle)
+    let sendCoefficient = 1 - exp(-tau * MirrorWalk.sendLowPassHz * dt)
+    var wl = voice * wet * cos(angle)
+    var wr = voice * wet * sin(angle)
+    for stage in 0..<2 {
+      sendLowLeft[stage] += sendCoefficient * (wl - sendLowLeft[stage]); wl = sendLowLeft[stage]
+      sendLowRight[stage] += sendCoefficient * (wr - sendLowRight[stage]); wr = sendLowRight[stage]
+    }
+    sendLeft = wl
+    sendRight = wr
+    age = t + dt
   }
 }

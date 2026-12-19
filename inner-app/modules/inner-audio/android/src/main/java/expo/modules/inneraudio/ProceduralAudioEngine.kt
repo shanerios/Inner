@@ -126,6 +126,7 @@ private data class TimelineStageState(
   val voiceEvents: List<VoiceEventState>,
   val footstepsEvents: List<FootstepsEventState>,
   val aumEvents: List<AumEventState>,
+  val walkEvents: List<WalkEventState>,
 )
 
 private data class SpatialEventState(
@@ -154,6 +155,15 @@ private data class VoiceEventState(
 private data class AumEventState(
   val atMs: Double,
   val kind: Int,
+)
+
+/** One walk through the Mirror's glass the journey calls at this point in a stage. */
+private data class WalkEventState(
+  val atMs: Double,
+  val shape: Int,
+  val pitchHz: Double,
+  val gainScale: Double,
+  val swellSeconds: Double,
 )
 
 /** A passage of footsteps the journey calls at this point in a stage. */
@@ -403,6 +413,7 @@ object ProceduralAudioEngine {
   private val binauralStack = BinauralStack()
   private val mirrorGlass = MirrorGlass()
   private val mirrorRoom = MirrorRoom()
+  private val mirrorWalk = MirrorWalk()
   private var cosmicEnvelope = 0.0
   private val cosmicModel = CosmicModel()
   private val worldSalience = WorldSalienceScheduler()
@@ -458,6 +469,7 @@ object ProceduralAudioEngine {
   private var voiceTimelineThresholdMs = -1.0
   private var footstepsTimelineThresholdMs = -1.0
   private var aumTimelineThresholdMs = -1.0
+  private var walkTimelineThresholdMs = -1.0
   private var voiceActive = false
   private var voiceSamples = FloatArray(0)
   private var voiceRate = 0.0
@@ -694,6 +706,17 @@ object ProceduralAudioEngine {
               },
             )
           },
+          walkEvents = stage.spatialEvents.take(16).mapNotNull { event ->
+            if (event.type != "walk" || event.atMs < 0) return@mapNotNull null
+            // The event's direction names its shape: cross (the introduction's arrival) or small (the quiet anchor).
+            WalkEventState(
+              atMs = event.atMs,
+              shape = if (event.direction == "small") MirrorWalk.KIND_SMALL else MirrorWalk.KIND_CROSS,
+              pitchHz = if (event.pitchHz > 0.0) event.pitchHz else MirrorWalk.DEFAULT_HZ,
+              gainScale = clamp(event.signalGainScale, 0.0, 2.0),
+              swellSeconds = clamp(event.durationMs / 1_000.0, 1.0, 12.0),
+            )
+          },
         )
       }
       val total = stages.sumOf { it.durationMs }
@@ -839,6 +862,7 @@ object ProceduralAudioEngine {
     binauralStack.reset()
     mirrorGlass.reset(XORSHIFT_SEED)
     mirrorRoom.reset()
+    mirrorWalk.reset()
     cosmicEnvelope = 0.0
     cosmicModel.reset(XORSHIFT_SEED, sampleRate)
     worldSalience.reset(sampleRate)
@@ -846,6 +870,7 @@ object ProceduralAudioEngine {
     voiceTimelineThresholdMs = -1.0
     footstepsTimelineThresholdMs = -1.0
     aumTimelineThresholdMs = -1.0
+    walkTimelineThresholdMs = -1.0
     voiceActive = false
     voiceElapsedFrames = 0.0
     voiceBedGain = 1.0
@@ -968,6 +993,7 @@ object ProceduralAudioEngine {
       binauralStack.reset()
       mirrorGlass.reset(activeTimeline.seed)
       mirrorRoom.reset()
+      mirrorWalk.reset()
       cosmicModel.reset(activeTimeline.seed, sampleRate)
       worldSalience.reset(sampleRate)
       resetThresholdShift()
@@ -1007,6 +1033,7 @@ object ProceduralAudioEngine {
       voiceTimelineThresholdMs = timelineStartFrame * 1_000.0 / sampleRate
       footstepsTimelineThresholdMs = timelineStartFrame * 1_000.0 / sampleRate
       aumTimelineThresholdMs = timelineStartFrame * 1_000.0 / sampleRate
+      walkTimelineThresholdMs = timelineStartFrame * 1_000.0 / sampleRate
       voiceActive = false
       voiceElapsedFrames = 0.0
       voiceBedGain = 1.0
@@ -1072,6 +1099,11 @@ object ProceduralAudioEngine {
         if (aumFire != null) {
           aumTimelineThresholdMs = aumFire.first
           aumChant.trigger(aumFire.second.kind)
+        }
+        val walkFire = timelineWalkEvent(activeTimeline, timelineElapsedMs, walkTimelineThresholdMs)
+        if (walkFire != null) {
+          walkTimelineThresholdMs = walkFire.first
+          mirrorWalk.trigger(walkFire.second.shape, walkFire.second.pitchHz, walkFire.second.gainScale, walkFire.second.swellSeconds)
         }
       }
       worldSalience.beginFrame(recognitionSpace != null || cueActive)
@@ -1272,7 +1304,8 @@ object ProceduralAudioEngine {
       val leftEntrainment = binauralStack.left * binauralLevel * spatialRoom * privateOutputMix + speakerPulse * (1 - privateOutputMix)
       val rightEntrainment = binauralStack.right * binauralLevel * spatialRoom * privateOutputMix + speakerPulse * (1 - privateOutputMix)
       mirrorGlass.render(sampleRate, target.mirrorGlassLow, target.mirrorGlassHigh, target.mirrorChord, target.mirrorAir, binauralBreath.gain)
-      mirrorRoom.render(sampleRate, mirrorGlass.sendLeft, mirrorGlass.sendRight)
+      mirrorWalk.render(sampleRate)
+      mirrorRoom.render(sampleRate, mirrorGlass.sendLeft + mirrorWalk.sendLeft, mirrorGlass.sendRight + mirrorWalk.sendRight)
       val thresholdDepth = threshold?.depth ?: 0.0
       val thresholdMotion = threshold?.motion ?: 0.0
       val harmonicTranslation = nextHarmonicTranslation(target)
@@ -1312,8 +1345,8 @@ object ProceduralAudioEngine {
       val voiceDuckTarget = if (voiceActive) VOICE_BED_DUCK else 1.0
       val voiceDuckStep = (1.0 - VOICE_BED_DUCK) / (sampleRate * if (voiceDuckTarget < voiceBedGain) VOICE_DUCK_ATTACK_SECONDS else VOICE_DUCK_RELEASE_SECONDS)
       voiceBedGain += clamp(voiceDuckTarget - voiceBedGain, -voiceDuckStep, voiceDuckStep)
-      val leftMix = ((leftCarrier + leftEntrainment + shapedNoiseLeft + shapedEnvironmentLeft + mirrorGlass.left + mirrorRoom.left) * voiceBedGain + cue.first + voice) * gains[3] * journeyFade * sleepGain * 0.32
-      val rightMix = ((rightCarrier + rightEntrainment + shapedNoiseRight + shapedEnvironmentRight + mirrorGlass.right + mirrorRoom.right) * voiceBedGain + cue.second + voice) * gains[3] * journeyFade * sleepGain * 0.32
+      val leftMix = ((leftCarrier + leftEntrainment + shapedNoiseLeft + shapedEnvironmentLeft + mirrorGlass.left + mirrorWalk.left + mirrorRoom.left) * voiceBedGain + cue.first + voice) * gains[3] * journeyFade * sleepGain * 0.32
+      val rightMix = ((rightCarrier + rightEntrainment + shapedNoiseRight + shapedEnvironmentRight + mirrorGlass.right + mirrorWalk.right + mirrorRoom.right) * voiceBedGain + cue.second + voice) * gains[3] * journeyFade * sleepGain * 0.32
       output[frame * 2] = softLimit(leftMix).toFloat()
       output[frame * 2 + 1] = softLimit(rightMix).toFloat()
       phases[0] = (phases[0] + tau * target.carrierHz / sampleRate) % tau
@@ -1495,6 +1528,19 @@ object ProceduralAudioEngine {
     var cursor = 0.0
     for (stage in timeline.stages) {
       for (event in stage.aumEvents) {
+        val globalAtMs = cursor + event.atMs
+        if (globalAtMs > afterMs && globalAtMs <= elapsedMs) return Pair(globalAtMs, event)
+      }
+      cursor += stage.durationMs
+    }
+    return null
+  }
+
+  /** The next walk through the glass that has come due since [afterMs], with its position in the whole timeline. */
+  private fun timelineWalkEvent(timeline: AudioTimelineState, elapsedMs: Double, afterMs: Double): Pair<Double, WalkEventState>? {
+    var cursor = 0.0
+    for (stage in timeline.stages) {
+      for (event in stage.walkEvents) {
         val globalAtMs = cursor + event.atMs
         if (globalAtMs > afterMs && globalAtMs <= elapsedMs) return Pair(globalAtMs, event)
       }
