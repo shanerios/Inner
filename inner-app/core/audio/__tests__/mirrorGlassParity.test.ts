@@ -271,3 +271,26 @@ describe('the Mirror space level', () => {
     expect(swift).toContain('private func nextSpaceUnit()');
   });
 });
+
+describe('the shared world space layer', () => {
+  const kt = fs.readFileSync(path.join(dir, 'WorldSpace.kt'), 'utf8');
+
+  it('uses the same numbers in both engines and sits on the environment sound of both', () => {
+    for (const [kotlin, swiftLine] of [
+      ['const val LOW_HZ = 250.0', 'static let lowHz = 250.0'],
+      ['const val HIGH_HZ = 2_200.0', 'static let highHz = 2_200.0'],
+      ['const val MID_LEAN = 0.22', 'static let midLean = 0.22'],
+      ['const val HIGH_LEAN = 0.34', 'static let highLean = 0.34'],
+      ['const val MID_WIDTH = 0.30', 'static let midWidth = 0.30'],
+      ['const val HIGH_WIDTH = 0.45', 'static let highWidth = 0.45'],
+      ['const val ROOM_SEND = 0.30', 'static let roomSend = 0.30'],
+      ['const val ROOM_SPACE = 0.6', 'static let roomSpace = 0.6'],
+      ['doubleArrayOf(0.70, -0.60, 0.50, -0.35)', '[0.70, -0.60, 0.50, -0.35]'],
+    ]) {
+      expect(kt).toContain(kotlin);
+      expect(swiftAll).toContain(swiftLine);
+    }
+    expect(engine).toContain('worldSpace.render(sampleRate, (environmentMid + environmentSide) * recognitionGain');
+    expect(swiftAll).toContain('worldSpace.render(sampleRate: sampleRate, inLeft: (environmentMid + environmentSide) * recognitionGain');
+  });
+});

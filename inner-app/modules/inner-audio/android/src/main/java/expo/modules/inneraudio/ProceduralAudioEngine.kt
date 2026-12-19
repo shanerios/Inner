@@ -70,6 +70,7 @@ internal data class AudioParameters(
   var mirrorChord: Double = 0.0,
   var mirrorAir: Double = 0.0,
   var mirrorSpace: Double = 0.0,
+  var worldSpace: Double = 0.0,
   var mirrorAnchor: Double = 0.0,
   var mirrorAnchorMinS: Double = 0.0,
   var mirrorAnchorMaxS: Double = 0.0,
@@ -117,6 +118,7 @@ internal data class AudioParameters(
     mirrorChord = other.mirrorChord
     mirrorAir = other.mirrorAir
     mirrorSpace = other.mirrorSpace
+    worldSpace = other.worldSpace
     mirrorAnchor = other.mirrorAnchor
     mirrorAnchorMinS = other.mirrorAnchorMinS
     mirrorAnchorMaxS = other.mirrorAnchorMaxS
@@ -421,6 +423,7 @@ object ProceduralAudioEngine {
   private val binauralStack = BinauralStack()
   private val mirrorGlass = MirrorGlass()
   private val mirrorRoom = MirrorRoom()
+  private val worldSpace = WorldSpace()
   private val mirrorWalk = MirrorWalk()
   private val mirrorAnchor = MirrorAnchor()
   private var cosmicEnvelope = 0.0
@@ -871,6 +874,7 @@ object ProceduralAudioEngine {
     binauralStack.reset()
     mirrorGlass.reset(XORSHIFT_SEED)
     mirrorRoom.reset()
+    worldSpace.reset()
     mirrorWalk.reset()
     mirrorAnchor.reset(XORSHIFT_SEED)
     cosmicEnvelope = 0.0
@@ -1003,6 +1007,7 @@ object ProceduralAudioEngine {
       binauralStack.reset()
       mirrorGlass.reset(activeTimeline.seed)
       mirrorRoom.reset()
+      worldSpace.reset()
       mirrorWalk.reset()
       mirrorAnchor.reset(activeTimeline.seed)
       cosmicModel.reset(activeTimeline.seed, sampleRate)
@@ -1347,8 +1352,10 @@ object ProceduralAudioEngine {
       val thresholdWidth = 1.0 + thresholdDepth * 0.12
       val environmentSide = (expandedEnvironmentLeft - expandedEnvironmentRight) * 0.5 * thresholdWidth * (recognitionSpace?.width ?: 1.0)
       val recognitionGain = recognitionSpace?.gain ?: 1.0
-      val shapedEnvironmentLeft = (environmentMid + environmentSide) * recognitionGain
-      val shapedEnvironmentRight = (environmentMid - environmentSide) * recognitionGain
+      // The shared spatial layer sits on the world's environment sound (exactly the input when its level is 0).
+      worldSpace.render(sampleRate, (environmentMid + environmentSide) * recognitionGain, (environmentMid - environmentSide) * recognitionGain, target.worldSpace)
+      val shapedEnvironmentLeft = worldSpace.left
+      val shapedEnvironmentRight = worldSpace.right
       val recognitionNoiseGain = max(0.0, 1.0 - RECOGNITION_NOISE_THINNING * (1.0 - recognitionGain))
       val thresholdNoiseMix = thresholdDepth * 0.72
       val shapedNoiseLeft = (leftNoise * (1.0 - thresholdNoiseMix) + thresholdNoiseLowLeft * thresholdNoiseMix) * recognitionNoiseGain
@@ -2197,6 +2204,7 @@ object ProceduralAudioEngine {
       mirrorChord = clamp(raw.mirrorChord, 0.0, 1.0),
       mirrorAir = clamp(raw.mirrorAir, 0.0, 1.0),
       mirrorSpace = clamp(raw.mirrorSpace, 0.0, 1.0),
+      worldSpace = clamp(raw.worldSpace, 0.0, 1.0),
       mirrorAnchor = clamp(raw.mirrorAnchor, 0.0, 1.0),
       mirrorAnchorMinS = clamp(raw.mirrorAnchorMinS, 0.0, 7200.0),
       mirrorAnchorMaxS = clamp(raw.mirrorAnchorMaxS, 0.0, 7200.0),
@@ -2335,6 +2343,7 @@ object ProceduralAudioEngine {
     output.mirrorChord = lerp(from.mirrorChord, to.mirrorChord)
     output.mirrorAir = lerp(from.mirrorAir, to.mirrorAir)
     output.mirrorSpace = lerp(from.mirrorSpace, to.mirrorSpace)
+    output.worldSpace = lerp(from.worldSpace, to.worldSpace)
     output.mirrorAnchor = lerp(from.mirrorAnchor, to.mirrorAnchor)
     // A gap is a setting, not a level: a world that has none takes the other stage's, so a fade never passes through a rapid one.
     output.mirrorAnchorMinS = if (from.mirrorAnchorMinS <= 0.0) to.mirrorAnchorMinS else if (to.mirrorAnchorMinS <= 0.0) from.mirrorAnchorMinS else lerp(from.mirrorAnchorMinS, to.mirrorAnchorMinS)

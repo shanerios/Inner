@@ -145,6 +145,8 @@ export type ProceduralAudioConfig = {
   mirrorAnchor?: number;
   /** How wide and deep the glass sits (0 to 1): near and far notes, two-copy width, slow drift. */
   mirrorSpace?: number;
+  /** How wide and airy a world's environment sits (0 to 1): bands that lean slowly, decorrelated width and a soft room. */
+  worldSpace?: number;
   mirrorAnchorMinS?: number;
   mirrorAnchorMaxS?: number;
   /** Adds quiet upper harmonics that imply a lower environmental fundamental. */

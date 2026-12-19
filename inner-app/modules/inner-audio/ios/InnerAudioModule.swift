@@ -37,6 +37,7 @@ struct AudioConfigRecord: Record {
   @Field var mirrorAir = 0.0
   @Field var mirrorAnchor = 0.0
   @Field var mirrorSpace = 0.0
+  @Field var worldSpace = 0.0
   @Field var mirrorAnchorMinS = 0.0
   @Field var mirrorAnchorMaxS = 0.0
   @Field var harmonicTranslation = 0.0
@@ -164,6 +165,7 @@ private struct Parameters {
   var mirrorAir = 0.0
   var mirrorAnchor = 0.0
   var mirrorSpace = 0.0
+  var worldSpace = 0.0
   var mirrorAnchorMinS = 0.0
   var mirrorAnchorMaxS = 0.0
   var harmonicTranslation = 0.0
@@ -390,6 +392,7 @@ final class ProceduralAudioEngine: NSObject {
   private let binauralStack = BinauralStack()
   private let mirrorGlass = MirrorGlass()
   private let mirrorRoom = MirrorRoom()
+  private let worldSpace = WorldSpace()
   private let mirrorWalk = MirrorWalk()
   private let mirrorAnchor = MirrorAnchor()
   private var cosmicEnvelope = 0.0
@@ -915,6 +918,7 @@ final class ProceduralAudioEngine: NSObject {
     binauralBreath.reset(seed: 0x9e3779b97f4a7c15)
     mirrorGlass.reset(seed: 0x9e3779b97f4a7c15)
     mirrorRoom.reset()
+    worldSpace.reset()
     mirrorWalk.reset()
     mirrorAnchor.reset(seed: 0x9e3779b97f4a7c15)
     binauralStack.reset()
@@ -1336,6 +1340,7 @@ final class ProceduralAudioEngine: NSObject {
       binauralBreath.reset(seed: activeTimeline.seed)
       mirrorGlass.reset(seed: activeTimeline.seed)
       mirrorRoom.reset()
+      worldSpace.reset()
       mirrorWalk.reset()
       mirrorAnchor.reset(seed: activeTimeline.seed)
       binauralStack.reset()
@@ -1718,8 +1723,10 @@ final class ProceduralAudioEngine: NSObject {
       let thresholdWidth = 1 + thresholdDepth * 0.12
       let environmentSide = (expandedEnvironmentLeft - expandedEnvironmentRight) * 0.5 * thresholdWidth * (recognitionSpace?.width ?? 1)
       let recognitionGain = recognitionSpace?.gain ?? 1
-      let shapedEnvironmentLeft = (environmentMid + environmentSide) * recognitionGain
-      let shapedEnvironmentRight = (environmentMid - environmentSide) * recognitionGain
+      // The shared spatial layer sits on the world's environment sound (exactly the input when its level is 0).
+      worldSpace.render(sampleRate: sampleRate, inLeft: (environmentMid + environmentSide) * recognitionGain, inRight: (environmentMid - environmentSide) * recognitionGain, space: target.worldSpace)
+      let shapedEnvironmentLeft = worldSpace.left
+      let shapedEnvironmentRight = worldSpace.right
       let recognitionNoiseGain = max(0.0, 1.0 - Self.recognitionNoiseThinning * (1.0 - recognitionGain))
       let thresholdNoiseMix = thresholdDepth * 0.72
       let shapedNoiseLeft = (leftNoise * (1 - thresholdNoiseMix) + thresholdNoiseLowLeft * thresholdNoiseMix) * recognitionNoiseGain
@@ -2510,6 +2517,7 @@ final class ProceduralAudioEngine: NSObject {
       mirrorAir: clamp(raw.mirrorAir, 0, 1),
       mirrorAnchor: clamp(raw.mirrorAnchor, 0, 1),
       mirrorSpace: clamp(raw.mirrorSpace, 0, 1),
+      worldSpace: clamp(raw.worldSpace, 0, 1),
       mirrorAnchorMinS: clamp(raw.mirrorAnchorMinS, 0, 7200),
       mirrorAnchorMaxS: clamp(raw.mirrorAnchorMaxS, 0, 7200),
       harmonicTranslation: clamp(raw.harmonicTranslation, 0, 1),
@@ -2653,6 +2661,7 @@ final class ProceduralAudioEngine: NSObject {
       mirrorAir: lerp(from.mirrorAir, to.mirrorAir),
       mirrorAnchor: lerp(from.mirrorAnchor, to.mirrorAnchor),
       mirrorSpace: lerp(from.mirrorSpace, to.mirrorSpace),
+      worldSpace: lerp(from.worldSpace, to.worldSpace),
       // The gap is a setting, not a level: a world that has none takes the other stage's, so a fade never passes through a rapid one.
       mirrorAnchorMinS: from.mirrorAnchorMinS <= 0 ? to.mirrorAnchorMinS : (to.mirrorAnchorMinS <= 0 ? from.mirrorAnchorMinS : lerp(from.mirrorAnchorMinS, to.mirrorAnchorMinS)),
       mirrorAnchorMaxS: from.mirrorAnchorMaxS <= 0 ? to.mirrorAnchorMaxS : (to.mirrorAnchorMaxS <= 0 ? from.mirrorAnchorMaxS : lerp(from.mirrorAnchorMaxS, to.mirrorAnchorMaxS)),
@@ -8066,5 +8075,106 @@ final class MirrorAnchor {
     let index = min(Self.pitches.count - 1, max(0, Int(nextUnit() * Double(Self.pitches.count))))
     walk.trigger(shape: MirrorWalk.kindSmall, pitchHz: Self.pitches[index], gainScale: level, swellSeconds: Self.swellSeconds)
     framesLeft = (minSeconds + max(0.0, maxSeconds - minSeconds) * nextUnit()) * sampleRate
+  }
+}
+
+
+/// A shared spatial layer for a world's environment sound, asked for with a space level from 0 to 1. See WorldSpace.kt, which
+/// this mirrors; at 0, with the room's tail gone, the output is exactly the input.
+final class WorldSpace {
+  static let lowHz = 250.0
+  static let highHz = 2_200.0
+  static let midLean = 0.22
+  static let highLean = 0.34
+  static let midLeanSeconds = 41.0
+  static let highLeanSeconds = 27.0
+  static let midWidth = 0.30
+  static let highWidth = 0.45
+  static let allpass: [Double] = [0.70, -0.60, 0.50, -0.35]
+  static let roomSend = 0.30
+  static let roomSpace = 0.6
+  static let slewPerSecond = 0.5
+  static let activeFloor = 0.0001
+
+  private(set) var left = 0.0
+  private(set) var right = 0.0
+
+  private let room = MirrorRoom()
+  private var level = 0.0
+  private var leanMid = 0.0
+  private var leanHigh = 0.0
+  private var lowLeft = [Double](repeating: 0, count: 2)
+  private var lowRight = [Double](repeating: 0, count: 2)
+  private var allpassMid = [Double](repeating: 0, count: 4)
+  private var allpassHigh = [Double](repeating: 0, count: 4)
+  private var allpassMidIn = [Double](repeating: 0, count: 4)
+  private var allpassHighIn = [Double](repeating: 0, count: 4)
+
+  func reset() {
+    room.reset()
+    level = 0; leanMid = 0; leanHigh = 0
+    for index in 0..<2 { lowLeft[index] = 0; lowRight[index] = 0 }
+    for index in 0..<4 { allpassMid[index] = 0; allpassHigh[index] = 0; allpassMidIn[index] = 0; allpassHighIn[index] = 0 }
+    left = 0; right = 0
+  }
+
+  private func allpassChain(_ input: Double, _ y1: inout [Double], _ x1: inout [Double]) -> Double {
+    var value = input
+    for stage in 0..<Self.allpass.count {
+      let out = -Self.allpass[stage] * value + x1[stage] + Self.allpass[stage] * y1[stage]
+      x1[stage] = value
+      y1[stage] = out
+      value = out
+    }
+    return value
+  }
+
+  func render(sampleRate: Double, inLeft: Double, inRight: Double, space: Double) {
+    let slew = Self.slewPerSecond / sampleRate
+    level += Swift.min(slew, Swift.max(-slew, space - level))
+    if level <= Self.activeFloor && space <= 0 {
+      room.render(sampleRate: sampleRate, inLeft: 0, inRight: 0, space: Self.roomSpace)
+      left = inLeft + room.left
+      right = inRight + room.right
+      return
+    }
+    let lowCoefficient = 1.0 - exp(-2.0 * Double.pi * Self.lowHz / sampleRate)
+    let highCoefficient = 1.0 - exp(-2.0 * Double.pi * Self.highHz / sampleRate)
+    lowLeft[0] += lowCoefficient * (inLeft - lowLeft[0])
+    lowRight[0] += lowCoefficient * (inRight - lowRight[0])
+    let bassLeft = lowLeft[0]
+    let bassRight = lowRight[0]
+    let restLeft = inLeft - bassLeft
+    let restRight = inRight - bassRight
+    lowLeft[1] += highCoefficient * (restLeft - lowLeft[1])
+    lowRight[1] += highCoefficient * (restRight - lowRight[1])
+    let midLeft = lowLeft[1]
+    let midRight = lowRight[1]
+    let topLeft = restLeft - midLeft
+    let topRight = restRight - midRight
+
+    leanMid = fmod(leanMid + 2.0 * Double.pi / (Self.midLeanSeconds * sampleRate), 2.0 * Double.pi)
+    leanHigh = fmod(leanHigh + 2.0 * Double.pi / (Self.highLeanSeconds * sampleRate), 2.0 * Double.pi)
+    let midAngle = (Self.midLean * level * sin(leanMid) + 1.0) * Double.pi / 4.0
+    let highAngle = (Self.highLean * level * sin(leanHigh) + 1.0) * Double.pi / 4.0
+    let root2 = 2.0.squareRoot()
+    let midGainLeft = cos(midAngle) * root2
+    let midGainRight = sin(midAngle) * root2
+    let highGainLeft = cos(highAngle) * root2
+    let highGainRight = sin(highAngle) * root2
+
+    let midCentre = (midLeft + midRight) * 0.5
+    let topCentre = (topLeft + topRight) * 0.5
+    let midSpread = allpassChain(midCentre, &allpassMid, &allpassMidIn) * Self.midWidth * level
+    let topSpread = allpassChain(topCentre, &allpassHigh, &allpassHighIn) * Self.highWidth * level
+
+    let shapedMidLeft = midLeft * midGainLeft + midSpread
+    let shapedMidRight = midRight * midGainRight - midSpread
+    let shapedTopLeft = topLeft * highGainLeft + topSpread
+    let shapedTopRight = topRight * highGainRight - topSpread
+
+    room.render(sampleRate: sampleRate, inLeft: (shapedMidLeft + shapedTopLeft) * Self.roomSend * level, inRight: (shapedMidRight + shapedTopRight) * Self.roomSend * level, space: Self.roomSpace)
+    left = bassLeft + shapedMidLeft + shapedTopLeft + room.left
+    right = bassRight + shapedMidRight + shapedTopRight + room.right
   }
 }

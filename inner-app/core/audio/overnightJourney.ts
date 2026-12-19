@@ -1,5 +1,6 @@
 import { FACTORY_AUDIO_JOURNEYS, type FactoryAudioJourney } from './factoryJourneys';
 import { identityPatch } from './identityArc';
+import { worldSpacePatch } from './worldSpace';
 import { MIRROR_SLEEP_MINUTES, mirrorLevelsSaid, mirrorPatch, mirrorSleepStage } from './mirrorNight';
 import { binauralForWorld, noiseForWorld } from './worldProfiles';
 import { toneGainForEnvironment } from './config';
@@ -66,6 +67,7 @@ export function overnightJourney(
               : phase.audioConfig),
             // A level left out of a normalised config means "keep the last stage's", so the Mirror says its zeros aloud.
             ...(mirror ? mirrorLevelsSaid(phase.audioConfig) : {}),
+            ...worldSpacePatch(environment),
             ...(mirrorStage ? mirrorPatch(environment, mirrorStage, phase.audioConfig.noiseGain) : {}),
             ...(mirror && phase.kind === 'return' ? { mirrorAnchor: 0 } : {}),
           },
@@ -150,6 +152,7 @@ export function overnightJourney(
             environmentGain: stage.id === 'release' ? gain * 0.55 : gain,
             environmentIntensity: feel === 'immersive' ? 0.68 : feel === 'deep' ? 0.5 : 0.34,
             ...identityPatch(environment, 'preparation', feel),
+            ...worldSpacePatch(environment),
             ...binauralForWorld(environment, stage.id, stage.target),
             ...(typeof stage.target.noiseGain === 'number'
               ? noiseForWorld(environment, { noiseColor: stage.target.noiseColor ?? null, noiseGain: stage.target.noiseGain })
