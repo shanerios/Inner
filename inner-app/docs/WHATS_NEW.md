@@ -11,6 +11,7 @@ Current production baseline: Inner 3.6.1 · iOS build 2091 and Android version c
 - A new overnight world, the Mirror, for members: glass notes with long tails through the early night, a recurring walk through the glass that gives way to the soft bed as you sleep, and a space that is wider and deeper than before. It is in the world picker for overnight journeys and in the Journey Creator.
 - Overnight journeys no longer begin with a tone that swells and fades away, and the faint 528 Hz tone under the overnight worlds has been removed. Live Mix keeps its tone control.
 - Ocean, Forest and Fire overnight journeys sound wider and more spacious, with sounds that lean slowly from side to side and a larger room around them. Temple, Cosmic and Abyssal Glass get a gentler version of the same. The same applies to custom journeys in those worlds.
+- The Home tour's first step now describes what the orb does today: tap for Lucid Journeys, double-tap for a moment of calm, press and hold for the moon phase. It no longer mentions starting a daily ritual.
 - Settings on Android: the list scrolls again, the Cancel and Save buttons stay in view at the bottom, and the Android back button or gesture closes it.
 
 ### Onboarding funnel analytics (Unreleased)

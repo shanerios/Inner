@@ -1933,7 +1933,7 @@ const QUICKCALM_BREATH = require('../assets/audio/quickcalm_breath_v1_mastered.m
       render: ({ next, stop }: any) => (
         <TourTooltip
           title="The Orb"
-          body="Your entry point. Press to begin a daily ritual, take a moment, check the moon phase, or to continue where you left off."
+          body="Your entry point. Tap to open Lucid Journeys, double-tap for a moment of calm, or press and hold to check the moon phase."
           stepNum={1}
           total={8}
           onNext={next}
@@ -2614,7 +2614,7 @@ const orbTapTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 const ORB_DOUBLE_TAP_DELAY = 260;
 
 // Double-tap handler: second tap within ORB_DOUBLE_TAP_DELAY triggers Quick Calm.
-// If no second tap arrives, we open the ritual menu via handleOrbTap.
+// If no second tap arrives, a single tap is handled by handleOrbTap.
 const handleOrbPress = React.useCallback(async () => {
   const now = Date.now();
   const last = lastOrbTapRef.current;
@@ -2628,7 +2628,7 @@ const handleOrbPress = React.useCallback(async () => {
     }
     lastOrbTapRef.current = 0;
 
-    // Quick Calm instead of ritual modal
+    // Quick Calm instead of the single-tap action
     await triggerQuickCalm();
     return;
   }
@@ -2644,7 +2644,7 @@ const handleOrbPress = React.useCallback(async () => {
 
   orbTapTimeoutRef.current = setTimeout(() => {
     orbTapTimeoutRef.current = null;
-    // Only open the ritual modal if we haven't seen a second tap in time
+    // Only treat it as a single tap if no second tap arrived in time
     handleOrbTap();
   }, ORB_DOUBLE_TAP_DELAY);
 }, [handleOrbTap, triggerQuickCalm]);
