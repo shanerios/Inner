@@ -4,7 +4,15 @@ This is the working release-notes ledger for Inner. Add user-visible improvement
 
 ## Unreleased
 
-Current production baseline: Inner 3.6.1 · iOS build 2091 and Android version code 74, both live
+Current production baseline: Inner 3.7 · Android version code 75 live · iOS build 2092 in App Review (iOS 3.6.1 build 2091 is still the live iOS version)
+
+Nothing yet.
+
+## Inner 3.7 — iOS build 2092 · Android version code 75
+
+Status (2026-12-19): Android is live. iOS is submitted and pending App Review.
+
+### Detailed product log
 
 - The Induction is now offered only until you answer: skipping it or starting it means it no longer returns as a card on Home. It is still available in Lucid Journeys.
 - A new 48-second introduction to Inner, with a spoken voice and sound that steps through a mirror. New visitors are offered it in the first welcome, which also points to The Induction as the longer, more immersive introduction. It is listed in Lucid Journeys above The Induction.
@@ -14,7 +22,7 @@ Current production baseline: Inner 3.6.1 · iOS build 2091 and Android version c
 - The Home tour's first step now describes what the orb does today: tap for Lucid Journeys, double-tap for a moment of calm, press and hold for the moon phase. It no longer mentions starting a daily ritual.
 - Settings on Android: the list scrolls again, the Cancel and Save buttons stay in view at the bottom, and the Android back button or gesture closes it.
 
-### Onboarding funnel analytics (Unreleased)
+### Privacy and analytics notes (3.7)
 
 - `intro_answered` reports how the 48-second introduction was answered, with `outcome` `completed`, `skipped` or `left_early`, plus `elapsed_s` and `progress_pct`. The detailed `intro_*` events are kept.
 - `tour_started` reports the Home walkthrough starting, and `tour_finished` reports it ending with `outcome` `completed` or `skipped`. The detailed `tour_completed` and `tour_skipped` are kept. Every tour event carries `source` (`auto` for the first run, `replay` from the Home "?" button), so replays stay out of first-run analysis. `tour_finished` and `tour_skipped` also carry `step` (1 to 8) and a stable `step_id` (`orb`, `guardians`, `guardian_hall`, `garden`, `chambers`, `dream_journal`, `aeris`, `archive`).
@@ -22,7 +30,32 @@ Current production baseline: Inner 3.6.1 · iOS build 2091 and Android version c
 - New installs are tagged `onboarding_flow_version=intro_v1` on `onboarding_started`, `first_practice_completed` and every later event. Installs that began before this have no tag, so a filter on it leaves them out.
 - Funnel: `onboarding_started` → `intro_answered` → `tour_started` (`source=auto`) → `tour_finished` (`source=auto`) → `first_practice_completed`, filtered to `onboarding_flow_version=intro_v1`.
 - Privacy: these are structural events only. They carry an outcome, a source, a step, a duration or percentage, and a practice kind. They contain no journal, intention, dream-sign or other personal content, and add no new data collection.
-- Verification: typecheck clean; 1,041 tests passed and 2 skipped. Not yet checked in PostHog from a device build.
+- Verification: typecheck clean; 1,041 tests passed and 2 skipped. Checked in PostHog on 2026-12-19 from Lab builds on a Pixel 8 Pro: `intro_started`, `intro_answered` (`left_early` at 16 s and 33%, and `completed` at 48 s) with the detailed `intro_left_early` and `intro_completed`, `tour_started`, `tour_finished` and `tour_skipped` (all `source=replay`, `step` and `step_id` present) arrived, tagged `build_channel` lab. Not yet seen: `first_practice_completed`, `intro_answered` with `skipped`, and `source=auto` tour events, because that install predates the first-run flow.
+
+### Store release notes (both stores)
+
+App Store:
+
+```
+What's new in 3.7
+• A new 48-second introduction to Inner, with a spoken voice. New visitors are offered it first, and it lives in Lucid Journeys.
+• A new overnight world for members, the Mirror world: long glass notes through the early night that give way to a soft bed as you sleep.
+• Overnight journeys now begin without a swelling tone, and the faint low tone under the overnight worlds is gone.
+• Ocean, Forest and Fire sound wider and more spacious, and Temple, Cosmic and Abyssal Glass gain a gentler version. Custom journeys too.
+• Android: Settings scrolls again, Cancel and Save stay in view, and Back closes it.
+• The Home tour now describes the orb accurately.
+```
+
+Google Play (500-character limit):
+
+```
+What's new in 3.7
+• A new 48-second introduction to Inner, with a spoken voice. New visitors are offered it, and it is in Lucid Journeys.
+• A new overnight world for members, the Mirror world: long glass notes early in the night, giving way to a soft bed as you sleep.
+• Overnight journeys no longer begin with a swelling tone, and the faint low tone under the overnight worlds is gone.
+• Ocean, Forest and Fire sound wider.
+• Android: Settings scrolls again, and Back closes it.
+```
 
 ## Inner 3.6.1 — iOS build 2091 · Android version code 74
 
