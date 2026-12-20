@@ -12,6 +12,7 @@ import {
   Platform,
   Linking,
   Alert,
+  useWindowDimensions,
 } from 'react-native';
 import { useVideoPlayer, VideoView } from '../core/memorySafeVideo';
 import * as Haptics from 'expo-haptics';
@@ -80,6 +81,8 @@ export default function SettingsModal({
 }: SettingsModalProps) {
 
   const insets = useSafeAreaInsets();
+  // The sheet is exactly the window tall, so the list scrolls and the Cancel/Save row stays on screen.
+  const { height: windowHeight } = useWindowDimensions();
 
   // ── Local state ──────────────────────────────────────────────────────────
 
@@ -294,6 +297,7 @@ export default function SettingsModal({
         statusBarTranslucent
         navigationBarTranslucent
         animationType="fade"
+        onRequestClose={onClose}
         onDismiss={() => {
           // Fires once iOS has fully finished the dismiss animation.
           // The parent uses this to present the paywall (or any other
@@ -311,7 +315,7 @@ export default function SettingsModal({
           />
 
           {/* Arch container with video background */}
-          <View style={modalStyles.archContainer}>
+          <View style={[modalStyles.archContainer, { height: windowHeight }]}>
             <VideoView
               player={settingsPlayer}
               style={StyleSheet.absoluteFillObject}
@@ -321,6 +325,7 @@ export default function SettingsModal({
 
             <View style={modalStyles.archInner}>
             <ScrollView
+              style={{ flex: 1 }}
               showsVerticalScrollIndicator={false}
               contentContainerStyle={modalStyles.scrollContent}
             >
@@ -670,7 +675,7 @@ export default function SettingsModal({
             </ScrollView>
 
             {/* Footer: Save button row */}
-            <View style={{ marginTop: 6, paddingBottom: Math.max(insets.bottom + 12, 16), flexDirection: 'row', justifyContent: 'flex-end', gap: 12 }}>
+            <View style={{ marginTop: 6, flexShrink: 0, paddingBottom: Math.max(insets.bottom + 12, 16), flexDirection: 'row', justifyContent: 'flex-end', gap: 12 }}>
               <TouchableOpacity
                 onPress={onClose}
                 accessibilityRole="button"
