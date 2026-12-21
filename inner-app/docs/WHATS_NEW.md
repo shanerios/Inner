@@ -4,13 +4,13 @@ This is the working release-notes ledger for Inner. Add user-visible improvement
 
 ## Unreleased
 
-Current production baseline: Inner 3.7 · Android version code 75 live · iOS build 2092 in App Review (iOS 3.6.1 build 2091 is still the live iOS version)
+Current production baseline: Inner 3.7 · iOS build 2092 and Android version code 75, both live
 
 Nothing yet.
 
 ## Inner 3.7 — iOS build 2092 · Android version code 75
 
-Status (2026-12-19): Android is live. iOS is submitted and pending App Review.
+Status: live on both stores. Android went live on 2026-12-19 and iOS on 2026-12-20.
 
 ### Detailed product log
 
