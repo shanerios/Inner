@@ -1,3 +1,4 @@
+import { describe, expect, it } from '@jest/globals';
 import { labOrbResolution, makeLabOrbHtml } from '../labOrbHtml';
 
 describe('Lab orb renderer document', () => {
