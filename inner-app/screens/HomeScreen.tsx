@@ -11,6 +11,8 @@ import { isAerisLimitReached } from '../src/core/aeris/aerisUsage';
 import FogPulse from '../components/FogPulse';
 import HomeAuraContinuity from '../components/HomeAuraContinuity';
 import SettingsModal from '../components/SettingsModal';
+import LabProceduralOrb from '../components/LabProceduralOrb';
+import { INNER_LAB_BUILD } from '../core/innerLab';
 import { trackOnboardingCompletedIfStarted } from '../core/onboardingAnalytics';
 import { track } from '../core/analytics';
 import { createGuardianPanTracker, type GuardianPanThresholds } from '../core/guardianOrbGesture';
@@ -1861,6 +1863,9 @@ const QUICKCALM_BREATH = require('../assets/audio/quickcalm_breath_v1_mastered.m
 
   // --- Guardian Orb flip state ---
   const [activeOrbSrc, setActiveOrbSrc] = React.useState<any>(DEFAULT_ORB_SRC);
+  // Session-only, opt-in Lab experiment. Relaunch always restores the original PNGs.
+  const [labProceduralOrbs, setLabProceduralOrbs] = React.useState(false);
+  const [labOrbStatus, setLabOrbStatus] = React.useState('Waiting for Home');
   const orbFlipScaleX = useRef(new Animated.Value(1)).current;
   const orbFlipAnimatingRef = useRef(false);
 
@@ -3257,6 +3262,44 @@ const openInnerFlame = useCallback(async () => {
           }}
         >
           {/* Base orb — source swaps between default and guardian at flip midpoint */}
+          {INNER_LAB_BUILD && labProceduralOrbs ? (
+          <Animated.View
+            pointerEvents="none"
+            accessibilityRole="image"
+            accessibilityLabel={'Home orb'}
+            style={[
+              styles.orbImage,
+              {
+                position: 'absolute',
+                left: 0,
+                top: 0,
+                width: ORB_WIDTH,
+                height: ORB_WIDTH,
+                transform: [{
+                  scale: Animated.multiply(
+                    Animated.multiply(
+                      Animated.multiply(
+                        Animated.multiply(orbScale, orbParallaxScale),
+                        portalPressScale
+                      ),
+                      quickCalmOrbScale
+                    ),
+                    innerPulseScale
+                  ),
+                }],
+                opacity: orbParallaxOpacity,
+              },
+            ]}
+          >
+            <LabProceduralOrb
+              material={isGuardianOrb ? 'guardian' : 'inner'}
+              size={ORB_WIDTH}
+              fallback={activeOrbSrc}
+              active={isFocused && !showSettings && !introWelcomeVisible}
+              onStatusChange={setLabOrbStatus}
+            />
+          </Animated.View>
+          ) : (
           <Animated.Image
             source={activeOrbSrc}
             resizeMode="contain"
@@ -3286,6 +3329,7 @@ const openInnerFlame = useCallback(async () => {
               },
             ]}
           />
+          )}
 
           {/* Moon overlay — only visible in default orb state */}
           {!isGuardianOrb && (
@@ -4344,6 +4388,9 @@ const openInnerFlame = useCallback(async () => {
       ) : null}
       {/* Settings + Privacy + Clear Cache */}
       <SettingsModal
+        labProceduralOrbs={labProceduralOrbs}
+        onLabProceduralOrbsChange={(enabled) => { setLabOrbStatus('Waiting for Home'); setLabProceduralOrbs(enabled); }}
+        labOrbStatus={labOrbStatus}
         visible={showSettings}
         onClose={() => setShowSettings(false)}
         onSettingsDismiss={handleSettingsModalDismissed}

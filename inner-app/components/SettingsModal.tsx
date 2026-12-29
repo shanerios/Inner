@@ -26,6 +26,7 @@ import { clearPrivateUserData } from '../core/privacyData';
 import { reportError } from '../core/logger';
 import * as Application from 'expo-application';
 import { isInternalUser, setInternalUser } from '../core/analytics';
+import { INNER_LAB_BUILD } from '../core/innerLab';
 
 const Body = _Body ?? ({ regular: { ..._Typography.body }, subtle: { ..._Typography.caption } } as const);
 
@@ -33,6 +34,9 @@ const Body = _Body ?? ({ regular: { ..._Typography.body }, subtle: { ..._Typogra
 
 export interface SettingsModalProps {
   visible: boolean;
+  labProceduralOrbs?: boolean;
+  labOrbStatus?: string;
+  onLabProceduralOrbsChange?: (enabled: boolean) => void;
   onClose: () => void;
   /** Fires once the Settings Modal's dismiss animation has fully completed (iOS). */
   onSettingsDismiss?: () => void;
@@ -66,6 +70,9 @@ const AUDIO_CACHE_DIR = `${FileSystem.cacheDirectory}inner_audio/`;
 
 export default function SettingsModal({
   visible,
+  labProceduralOrbs = false,
+  labOrbStatus,
+  onLabProceduralOrbsChange,
   onClose,
   onSettingsDismiss,
   profileName,
@@ -565,6 +572,30 @@ export default function SettingsModal({
                   Review recent audio events or export a private playback report.
                 </Text>
               </View>
+
+              {/* Lab-only visual experiment; no setting is persisted. */}
+              {INNER_LAB_BUILD && onLabProceduralOrbsChange ? (
+                <View style={{ marginBottom: 20, paddingTop: 14, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: 'rgba(255,255,255,0.10)' }}>
+                  <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
+                    <View style={{ flex: 1, paddingRight: 12 }}>
+                      <Text style={{ fontFamily: 'CalSans-SemiBold', color: '#ffffff', fontSize: 13, marginBottom: 4 }}>Procedural orbs (Lab)</Text>
+                      <Text style={{ fontFamily: 'Inter-ExtraLight', color: 'rgba(255,255,255,0.7)', fontSize: 12 }}>
+                        Try the live-rendered Inner and Guardians orbs. Restarts restore the originals.
+                      </Text>
+                      {labProceduralOrbs && labOrbStatus ? (
+                        <Text style={{ fontSize: 11, color: 'rgba(210,170,90,0.95)', marginTop: 5 }}>{labOrbStatus}</Text>
+                      ) : null}
+                    </View>
+                    <Switch
+                      accessibilityLabel="Procedural orbs (Lab)"
+                      value={labProceduralOrbs}
+                      onValueChange={onLabProceduralOrbsChange}
+                      trackColor={{ false: 'rgba(255,255,255,0.14)', true: '#CFC3E0' }}
+                      thumbColor={labProceduralOrbs ? '#1F233A' : '#EDEAF6'}
+                    />
+                  </View>
+                </View>
+              ) : null}
 
               {/* Inner Pulse heartbeat toggle + Ember stats */}
               {innerPulseUnlocked ? (
