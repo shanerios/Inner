@@ -5,6 +5,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import OnboardingFlow from './screens/OnboardingFlow';
 import { SafeAreaProvider } from "react-native-safe-area-context";
 import { View, Text, Platform } from 'react-native';
+import { LabOrbSession } from "./components/LabOrbSession";
 import { NavigationContainer, DarkTheme } from "@react-navigation/native";
 import { IntentionProvider } from './core/IntentionProvider';
 import { BreathProvider } from './core/BreathProvider';
@@ -146,7 +147,7 @@ Sentry.init({
 initializeMemoryTelemetry();
 
 type RootStackParamList = {
-  Splash: undefined;
+  Splash: { labPreview: true } | undefined;
   Intro: undefined;
   Intention: undefined;
   EssenceScreen: undefined;
@@ -536,6 +537,7 @@ export default Sentry.wrap(function App() {
       <SafeAreaProvider>
         <BreathProvider>
           <IntentionProvider>
+            <LabOrbSession>
             <NavigationContainer
               theme={InnerTheme}
               ref={navigationRef}
@@ -743,6 +745,7 @@ export default Sentry.wrap(function App() {
                 sealBoost={sealBoost}
               />
             </NavigationContainer>
+            </LabOrbSession>
           </IntentionProvider>
         </BreathProvider>
       </SafeAreaProvider>

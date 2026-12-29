@@ -36,6 +36,7 @@ export interface SettingsModalProps {
   visible: boolean;
   labProceduralOrbs?: boolean;
   labOrbStatus?: string;
+  onPreviewLabSplash?: () => void;
   onLabProceduralOrbsChange?: (enabled: boolean) => void;
   onClose: () => void;
   /** Fires once the Settings Modal's dismiss animation has fully completed (iOS). */
@@ -72,6 +73,7 @@ export default function SettingsModal({
   visible,
   labProceduralOrbs = false,
   labOrbStatus,
+  onPreviewLabSplash,
   onLabProceduralOrbsChange,
   onClose,
   onSettingsDismiss,
@@ -580,7 +582,7 @@ export default function SettingsModal({
                     <View style={{ flex: 1, paddingRight: 12 }}>
                       <Text style={{ fontFamily: 'CalSans-SemiBold', color: '#ffffff', fontSize: 13, marginBottom: 4 }}>Procedural orbs (Lab)</Text>
                       <Text style={{ fontFamily: 'Inter-ExtraLight', color: 'rgba(255,255,255,0.7)', fontSize: 12 }}>
-                        Try the live-rendered Inner and Guardians orbs. Restarts restore the originals.
+                        Try procedural orbs on Home and in the Garden player. Restarts restore the originals.
                       </Text>
                       {labProceduralOrbs && labOrbStatus ? (
                         <Text style={{ fontSize: 11, color: 'rgba(210,170,90,0.95)', marginTop: 5 }}>{labOrbStatus}</Text>
@@ -594,6 +596,14 @@ export default function SettingsModal({
                       thumbColor={labProceduralOrbs ? '#1F233A' : '#EDEAF6'}
                     />
                   </View>
+                  {labProceduralOrbs && onPreviewLabSplash && (
+                    <TouchableOpacity accessibilityRole="button" onPress={onPreviewLabSplash}
+                      style={{ paddingVertical: 14, alignItems: 'center' }}>
+                      <Text style={{ fontFamily: 'CalSans-SemiBold', color: '#E2C18D', fontSize: 14 }}>
+                        Preview splash transition
+                      </Text>
+                    </TouchableOpacity>
+                  )}
                 </View>
               ) : null}
 

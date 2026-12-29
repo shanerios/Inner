@@ -91,6 +91,7 @@
   "private": true,
   "jest": {
     "preset": "jest-expo",
+    "modulePathIgnorePatterns": ["<rootDir>/[.]claude/worktrees/"],
     "testPathIgnorePatterns": [
       "/node_modules/",
       "/dist/"

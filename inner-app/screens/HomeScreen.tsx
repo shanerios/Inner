@@ -1,6 +1,6 @@
 import { getCustomerInfoReady } from '../utils/revenueCat';
 import { Asset } from 'expo-asset';
-import { useVideoPlayer, VideoView } from '../core/memorySafeVideo';
+import { useVideoPlayer, VideoView, usesStaticBackgrounds } from '../core/memorySafeVideo';
 import { StatusBar } from 'expo-status-bar';
 import React, { useEffect, useMemo, useRef } from 'react';
 import { Alert, Animated, AppState, Easing, Image, LayoutChangeEvent, Modal, Platform, Pressable, ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
@@ -11,6 +11,9 @@ import { isAerisLimitReached } from '../src/core/aeris/aerisUsage';
 import FogPulse from '../components/FogPulse';
 import HomeAuraContinuity from '../components/HomeAuraContinuity';
 import SettingsModal from '../components/SettingsModal';
+import { useLabOrbs } from '../components/LabOrbSession';
+import { GuardianOrbLight } from '../components/GuardianOrbLight';
+import { HomeOrbLight } from '../components/OrbLight';
 import LabProceduralOrb from '../components/LabProceduralOrb';
 import { INNER_LAB_BUILD } from '../core/innerLab';
 import { trackOnboardingCompletedIfStarted } from '../core/onboardingAnalytics';
@@ -1864,7 +1867,7 @@ const QUICKCALM_BREATH = require('../assets/audio/quickcalm_breath_v1_mastered.m
   // --- Guardian Orb flip state ---
   const [activeOrbSrc, setActiveOrbSrc] = React.useState<any>(DEFAULT_ORB_SRC);
   // Session-only, opt-in Lab experiment. Relaunch always restores the original PNGs.
-  const [labProceduralOrbs, setLabProceduralOrbs] = React.useState(false);
+  const [labProceduralOrbs, setLabProceduralOrbs] = useLabOrbs();
   const [labOrbStatus, setLabOrbStatus] = React.useState('Waiting for Home');
   const orbFlipScaleX = useRef(new Animated.Value(1)).current;
   const orbFlipAnimatingRef = useRef(false);
@@ -3297,7 +3300,11 @@ const openInnerFlame = useCallback(async () => {
               fallback={activeOrbSrc}
               active={isFocused && !showSettings && !introWelcomeVisible}
               onStatusChange={setLabOrbStatus}
-            />
+            >
+              {!usesStaticBackgrounds && (isGuardianOrb
+                ? <GuardianOrbLight breath={breath} />
+                : <HomeOrbLight breath={breath} />)}
+            </LabProceduralOrb>
           </Animated.View>
           ) : (
           <Animated.Image
@@ -4391,6 +4398,10 @@ const openInnerFlame = useCallback(async () => {
         labProceduralOrbs={labProceduralOrbs}
         onLabProceduralOrbsChange={(enabled) => { setLabOrbStatus('Waiting for Home'); setLabProceduralOrbs(enabled); }}
         labOrbStatus={labOrbStatus}
+        onPreviewLabSplash={() => {
+          setShowSettings(false);
+          navigation.push('Splash', { labPreview: true });
+        }}
         visible={showSettings}
         onClose={() => setShowSettings(false)}
         onSettingsDismiss={handleSettingsModalDismissed}

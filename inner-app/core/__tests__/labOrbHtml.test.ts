@@ -19,6 +19,18 @@ describe('Lab orb renderer document', () => {
     expect(html).not.toMatch(/<img\b|<script\s+src=|<link\b/i);
     const script = html.match(/<script>([\s\S]*?)<\/script>/)?.[1];
     expect(script).toBeTruthy();
-    expect(() => new Function(script!)).not.toThrow(); // syntax only, actual WebGL verified separately
+    expect(() => new Function(script!)).not.toThrow();
+  });
+
+  it.each(['inner', 'guardian'] as const)('signals PNG fallback when WebGL is unavailable for %s', material => {
+    const script = makeLabOrbHtml(material, 512).match(/<script>([\s\S]*?)<\/script>/)?.[1];
+    const messages: string[] = [];
+    const canvas = { addEventListener() {}, getContext: () => null };
+    const bridge = { postMessage: (message: string) => messages.push(message) };
+    new Function('window', 'document', script!)(
+      { addEventListener() {}, ReactNativeWebView: bridge },
+      { getElementById: () => canvas },
+    );
+    expect(messages).toEqual(['orb-failed']);
   });
 });

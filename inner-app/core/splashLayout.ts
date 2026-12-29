@@ -28,10 +28,15 @@ export function getSplashLayout(width: number, height: number) {
   const toScreenY = (y: number) => (height - ART_H * scale) / 2 + y * scale;
 
   const orbSize = (ART_ORB_DIAMETER * scale * ORB_COVERAGE) / (ORB_IMAGE_FILL * SPLASH_ORB_REST_SCALE);
+  // The Inner shader fills 98.4% vertically and 97.5% of that horizontally.
+  // Cover the painted edge with 2% horizontal bleed, centered on its artwork coordinates.
+  const shaderSize = ART_ORB_DIAMETER * scale * 1.02 / (0.984 * 0.975 * SPLASH_ORB_REST_SCALE);
   const wordmarkHeight = WORDMARK_HEIGHT_PER_ART_PX * scale;
 
   return {
     orbSize,
+    shaderSize,
+    shaderInset: (orbSize - shaderSize) / 2,
     orbLeft: toScreenX(ART_ORB_X) - orbSize / 2,
     orbTop: toScreenY(ART_ORB_Y) - orbSize / 2,
     wordmarkHeight,

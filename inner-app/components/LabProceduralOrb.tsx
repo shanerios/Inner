@@ -9,21 +9,28 @@ type Props = {
   size: number;
   fallback: ImageSourcePropType;
   active: boolean;
-  onStatusChange: (status: string) => void;
+  children?: React.ReactNode;
+  fallbackScale?: number;
+  onReadyChange?: (ready: boolean) => void;
+  onStatusChange?: (status: string) => void;
 };
 
-function OriginalOrb({ source }: { source: ImageSourcePropType }) {
-  return <Image source={source} resizeMode="contain" accessible={false} style={[StyleSheet.absoluteFill, { width: '100%', height: '100%' }]} />;
+function OriginalOrb({ source, scale = 1 }: { source: ImageSourcePropType; scale?: number }) {
+  return <Image source={source} resizeMode="contain" accessible={false} style={[StyleSheet.absoluteFill, { width: '100%', height: '100%', transform: [{ scale }] }]} />;
 }
 
-function RenderOrb({ material, size, fallback, onStatusChange }: Omit<Props, 'active'>) {
+function RenderOrb({ children, material, size, fallback, fallbackScale, onReadyChange, onStatusChange }: Omit<Props, 'active'>) {
   const [status, setStatus] = useState<'loading' | 'ready' | 'failed'>('loading');
   const pixels = labOrbResolution(size, PixelRatio.get());
   const source = useMemo(() => ({ html: makeLabOrbHtml(material, pixels) }), [material, pixels]);
+  useEffect(() => {
+    onReadyChange?.(status === 'ready');
+    return () => onReadyChange?.(false);
+  }, [status, onReadyChange]);
   const fail = () => setStatus('failed');
   useEffect(() => {
     const name = material === 'guardian' ? 'Guardians' : 'Inner';
-    onStatusChange(status === 'ready' ? name + ': procedural frame ready' : status === 'failed' ? name + ': PNG fallback (renderer unavailable)' : name + ': preparing renderer');
+    onStatusChange?.(status === 'ready' ? name + ': procedural frame ready' : status === 'failed' ? name + ': PNG fallback (renderer unavailable)' : name + ': preparing renderer');
   }, [status, material, onStatusChange]);
   useEffect(() => {
     if (status !== 'loading') return;
@@ -33,7 +40,7 @@ function RenderOrb({ material, size, fallback, onStatusChange }: Omit<Props, 'ac
 
   return (
     <View pointerEvents="none" style={StyleSheet.absoluteFill} accessible={false}>
-      {status !== 'ready' && <OriginalOrb source={fallback} />}
+      {status !== 'ready' && <OriginalOrb source={fallback} scale={fallbackScale} />}
       {status !== 'failed' && (
         <View pointerEvents="none" style={[StyleSheet.absoluteFill, { opacity: status === 'ready' ? 1 : 0 }]}
           importantForAccessibility="no-hide-descendants" accessibilityElementsHidden>
@@ -66,21 +73,24 @@ function RenderOrb({ material, size, fallback, onStatusChange }: Omit<Props, 'ac
           />
         </View>
       )}
+      {status === 'ready' && children}
     </View>
   );
 }
 
 /** Mount only in Lab and while Home is visible. Original image is the fail-closed path. */
-export default function LabProceduralOrb({ material, size, fallback, active, onStatusChange }: Props) {
+export default function LabProceduralOrb({ children, material, size, fallback, fallbackScale, active, onReadyChange, onStatusChange }: Props) {
   const [foreground, setForeground] = useState(AppState.currentState === 'active');
   useEffect(() => {
     const sub = AppState.addEventListener('change', next => setForeground(next === 'active'));
     return () => sub.remove();
   }, []);
-  if (!INNER_LAB_BUILD || !active || !foreground) return <OriginalOrb source={fallback} />;
+  if (!INNER_LAB_BUILD || !active || !foreground) return <OriginalOrb source={fallback} scale={fallbackScale} />;
   // Key by material and pixel dimensions; stale ready messages cannot uncover a different material.
   return <RenderOrb key={material + ':' + labOrbResolution(size, PixelRatio.get())}
-    material={material} size={size} fallback={fallback} onStatusChange={onStatusChange} />;
+    onReadyChange={onReadyChange} material={material} size={size} fallback={fallback} fallbackScale={fallbackScale} onStatusChange={onStatusChange}>
+    {children}
+  </RenderOrb>;
 }
 
 const styles = StyleSheet.create({

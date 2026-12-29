@@ -6,7 +6,10 @@ This is the working release-notes ledger for Inner. Add user-visible improvement
 
 Current production baseline: Inner 3.7 · iOS build 2092 and Android version code 75, both live
 
-Nothing yet.
+- In Lab, swipe up on the procedural Home orb to see drifting stardust, shimmering stars and an amber glow that follows the Guardians orb’s breath.
+- With procedural orbs enabled in Lab, the Inner orb on Home lights up with each breath. The splash preview also has a brighter pulse.
+- In the Lab splash preview, the orb takes one gentle breath as light rises inside it and moves across its surface. Replay it from Settings with procedural orbs enabled.
+- In Inner Lab, the procedural orb switch now also places the Garden player orb above the altar, adapting to the screen shape. Restarting restores the original artwork.
 
 ## Inner 3.7 — iOS build 2092 · Android version code 75
 

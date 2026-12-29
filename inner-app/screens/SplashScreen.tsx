@@ -4,7 +4,10 @@ import { BlurView } from 'expo-blur';
 import WordmarkSvg from '../assets/wordmark-glow.svg';
 import { Typography, _Body } from '../core/typography';
 import { useVideoPlayer, VideoView } from '../core/memorySafeVideo';
-import { useNavigation } from '@react-navigation/native';
+import SplashAwakening from '../components/SplashAwakening';
+import LabProceduralOrb from '../components/LabProceduralOrb';
+import { useLabOrbs } from '../components/LabOrbSession';
+import { useNavigation, useRoute, useIsFocused } from '@react-navigation/native';
 import * as Haptics from 'expo-haptics';
 import { StatusBar } from 'expo-status-bar';
 import { Audio } from 'expo-av';
@@ -34,6 +37,11 @@ const TWELVE_HOURS_MS = 12 * 60 * 60 * 1000;
 
 const { width: SCREEN_W, height: SCREEN_H } = Dimensions.get('window');
 export default function SplashScreen() {
+  const [labOrbs] = useLabOrbs();
+  const route = useRoute();
+  const focused = useIsFocused();
+  const preview = labOrbs && (route.params as { labPreview?: boolean } | undefined)?.labPreview === true;
+  const [shaderReady, setShaderReady] = useState(false);
   const [viewport, setViewport] = useState({ width: SCREEN_W, height: SCREEN_H });
   const layout = getSplashLayout(viewport.width, viewport.height);
   // Scale needed for the orb to cover the full screen; the diagonal works on any device size.
@@ -147,9 +155,11 @@ export default function SplashScreen() {
   };
 
   const handleSkip = async () => {
-    try {
-      await AsyncStorage.setItem(SPLASH_SKIPPED_TIMESTAMP_KEY, String(Date.now()));
-    } catch {}
+    if (!preview) {
+      try {
+        await AsyncStorage.setItem(SPLASH_SKIPPED_TIMESTAMP_KEY, String(Date.now()));
+      } catch {}
+    }
 
     videoPlayer.pause();
     if (ambientSound.current) {
@@ -168,7 +178,17 @@ export default function SplashScreen() {
     overlayOpacity.setValue(0);
     if (__DEV__) console.log('[SplashScreen] Orb resolved asset', resolvedOrb);
 
+    const startVideo = () => {
+      setShowFinalFrame(true);
+      showVideoRef.current = true;
+      setShowVideo(true);
+      skipTimerRef.current = setTimeout(() => setShowSkip(true), 2000);
+    };
     (async () => {
+      if (preview) {
+        startVideo();
+        return;
+      }
       const now = Date.now();
 
       // User ID init
@@ -188,10 +208,7 @@ export default function SplashScreen() {
         const recentlySkipped = !!lastSkipped && (now - lastSkipped) < TWELVE_HOURS_MS;
         const shouldPlayVideo = !recentlySkipped && (!raw || (now - last) > TWO_HOURS_MS);
         if (shouldPlayVideo) {
-          setShowFinalFrame(true);
-          showVideoRef.current = true;
-          setShowVideo(true);
-          skipTimerRef.current = setTimeout(() => setShowSkip(true), 2000);
+          startVideo();
         } else {
           // Under 2h or recently skipped: skip video entirely, show final frame as background
           setShowFinalFrame(true);
@@ -445,6 +462,10 @@ export default function SplashScreen() {
   const handlePress = () => {
     if (navigating.current) return;
     navigating.current = true;
+    if (preview) {
+      playEngulfThen(() => navigation.goBack());
+      return;
+    }
     if (showReturnHome) hideReturnHome();
     if (!onboardingComplete) {
       posthog?.capture('onboarding_splash_tapped');
@@ -531,11 +552,11 @@ export default function SplashScreen() {
       {/* Orb — absolutely positioned so scale origin is fixed on screen (no drift) */}
       <Pressable
         onPress={handlePress}
-        onLongPress={revealReturnHome}
+        onLongPress={preview ? undefined : revealReturnHome}
         delayLongPress={850}
         hitSlop={20}
         accessibilityRole="button"
-        accessibilityLabel={onboardingComplete ? 'Inner orb. Tap to enter. Long press to replay the intro ritual.' : 'Inner orb. Tap to begin.'}
+        accessibilityLabel={preview ? 'Inner orb. Tap to return home.' : onboardingComplete ? 'Inner orb. Tap to enter. Long press to replay the intro ritual.' : 'Inner orb. Tap to begin.'}
         style={[
           styles.orbPressable,
           {
@@ -554,6 +575,17 @@ export default function SplashScreen() {
             transform: [{ scale: Animated.multiply(orbScale, SPLASH_ORB_REST_SCALE) }],
           }}
         >
+          {/* Prewarm behind the movie. At the cut, use the existing native fade
+              once. An early skip locks in the original image for this replay. */}
+          {preview && focused && (showVideo || shaderReady) ? (
+            <SplashAwakening ready={uiReady && shaderReady && !showVideo}
+              size={layout.shaderSize} inset={layout.shaderInset}>
+              <LabProceduralOrb
+                active material="inner" size={layout.shaderSize} fallback={orbSource}
+                fallbackScale={0.984 / 0.765} onReadyChange={setShaderReady}
+              />
+            </SplashAwakening>
+          ) : (
           <Image
             source={orbSource}
             style={{ width: '100%', height: '100%', borderRadius: layout.orbSize / 2, opacity: 1 }}
@@ -564,6 +596,7 @@ export default function SplashScreen() {
             }}
             onLoad={() => console.log('[SplashScreen] Orb image loaded')}
           />
+          )}
         </Animated.View>
       </Pressable>
 

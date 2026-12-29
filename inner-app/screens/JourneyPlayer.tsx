@@ -9,7 +9,10 @@ import TrackPlayer, { RepeatMode, State, Event, Capability, IOSCategory } from '
 import { Asset } from 'expo-asset';
 import * as Haptics from 'expo-haptics';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { useRoute, useNavigation } from '@react-navigation/native';
+import LabProceduralOrb from '../components/LabProceduralOrb';
+import { useLabOrbs } from '../components/LabOrbSession';
+import { gardenOrbLayout } from '../core/gardenOrbLayout';
+import { useRoute, useNavigation, useIsFocused } from '@react-navigation/native';
 import { useVideoPlayer, VideoView } from '../core/memorySafeVideo';
 import { sanitizeResumePosition, shouldCacheBeforePlayback } from '../core/mediaPolicy';
 import OrbPortal from '../components/OrbPortal';
@@ -100,6 +103,9 @@ const CHAMBER_BG_VIDEOS: Record<string, any> = {
 export default function JourneyPlayer() {
   const route = useRoute();
   const navigation = useNavigation();
+  const isFocused = useIsFocused();
+  const [labOrbs] = useLabOrbs();
+  const [gardenFrame, setGardenFrame] = useState<{ width: number; height: number }>();
   const posthog = usePostHog();
   const { id: legacyId, chamber = 'Chamber 1', trackId, proceduralJourneyId, openLiveMix } = (route.params || {}) as RouteParams;
   const meta = (legacyId && TRACK_INDEX ? TRACK_INDEX[legacyId] : undefined);
@@ -2037,6 +2043,9 @@ const STORAGE_KEY = `playback:${selectedTrack?.id || legacyId || 'default'}`;
     return () => clearInterval(int);
   }, [ensurePreferredFromStorage]);
 
+  const gardenOrb = labOrbs && gardenVideoSource
+    ? gardenOrbLayout(gardenFrame?.width ?? windowWidth, gardenFrame?.height ?? windowHeight, insets.top)
+    : null;
   const soundscapeOrbInterior = (
     <>
       <OrbPortal
@@ -2046,7 +2055,18 @@ const STORAGE_KEY = `playback:${selectedTrack?.id || legacyId || 'default'}`;
     </>
   );
 
-  const soundscapeOrbStack = useOrbInteriorClip ? (
+  const soundscapeOrbStack = gardenOrb ? (
+    <View pointerEvents="none" style={{ width: gardenOrb.size, height: gardenOrb.size }}>
+      <LabProceduralOrb
+        material="inner"
+        size={gardenOrb.size}
+        active={isFocused}
+        fallback={require('../assets/splash.webp')}
+        // The splash artwork has a wider transparent border than the shader.
+        fallbackScale={0.984 / 0.765}
+      />
+    </View>
+  ) : useOrbInteriorClip ? (
     <View
       style={{
         width: soundscapeOrbSize,
@@ -2068,7 +2088,10 @@ const STORAGE_KEY = `playback:${selectedTrack?.id || legacyId || 'default'}`;
     .at(-1);
 
   return (
-    <View style={styles.container}>
+    <View style={styles.container} onLayout={gardenOrb ? event => {
+      const { width, height } = event.nativeEvent.layout;
+      if (width > 0 && height > 0) setGardenFrame({ width, height });
+    } : undefined}>
       {/* Chamber environment background (MP4 video) */}
       {!!chamberVideoSource && (
         <View pointerEvents="none" style={StyleSheet.absoluteFill}>
@@ -2188,15 +2211,15 @@ const STORAGE_KEY = `playback:${selectedTrack?.id || legacyId || 'default'}`;
       {/* Soundscape layout — absolutely positioned, orb above title */}
       {isSoundscape && (
         <View style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, zIndex: 2 }}>
-          {/* Orb — at top 10%, 50% smaller, 100% opaque, tap to play/pause */}
+          {/* Keep the play/pause target centered on the visible orb */}
           <View
             style={{
               position: 'absolute',
-              top: '2.5%',
+              top: gardenOrb ? gardenOrb.centerY - gardenOrb.hitSize / 2 : '2.5%',
               left: 0,
               right: 0,
               alignItems: 'center',
-              transform: [{ translateY: soundscapeOrbOffsetY }],
+              transform: gardenOrb ? undefined : [{ translateY: soundscapeOrbOffsetY }],
             }}
           >
             <TouchableOpacity
@@ -2208,8 +2231,8 @@ const STORAGE_KEY = `playback:${selectedTrack?.id || legacyId || 'default'}`;
             >
               <Animated.View
                 style={{
-                  width: ORB_VISUAL_SIZE,
-                  height: ORB_VISUAL_SIZE,
+                  width: gardenOrb?.hitSize ?? ORB_VISUAL_SIZE,
+                  height: gardenOrb?.hitSize ?? ORB_VISUAL_SIZE,
                   alignItems: 'center',
                   justifyContent: 'center',
                   transform: [{ scale: orbScale }],
