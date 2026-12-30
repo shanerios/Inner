@@ -1,4 +1,5 @@
-import React, { createContext, useContext, useState } from 'react';
+import React, { createContext, useCallback, useContext, useEffect, useState } from 'react';
+import { personalOrbSeed } from '../core/personalOrb';
 import { INNER_LAB_BUILD } from '../core/innerLab';
 
 type OrbSession = readonly [
@@ -9,8 +10,21 @@ const Session = createContext<OrbSession>([false, () => {}, 0, () => {}]);
 
 // Shared across navigation, deliberately reset on cold launch.
 export function LabOrbSession({ children }: React.PropsWithChildren) {
-  const [enabled, setEnabled] = useState(false);
-  const [fingerprint, setFingerprint] = useState(0);
+  const [enabled, setEnabled] = useState(INNER_LAB_BUILD);
+  const [selection, setSelection] = useState<number | null>(null);
+  const setFingerprint = useCallback<OrbSession[3]>(next => {
+    setSelection(current => typeof next === 'function' ? next(current ?? 0) : next);
+  }, []);
+  useEffect(() => {
+    if (!INNER_LAB_BUILD) return;
+    let active = true;
+    // A choice made during startup (including Original) wins over a late storage read.
+    void personalOrbSeed().then(seed => {
+      if (active) setSelection(current => current ?? seed);
+    }).catch(() => { /* Keep the original procedural surface if storage is unavailable. */ });
+    return () => { active = false; };
+  }, []);
+  const fingerprint = selection ?? 0;
   return <Session.Provider value={[INNER_LAB_BUILD && enabled, setEnabled, fingerprint, setFingerprint]}>{children}</Session.Provider>;
 }
 

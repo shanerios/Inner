@@ -3821,7 +3821,7 @@ const openInnerFlame = useCallback(async () => {
 
 
           {/* Primary CTA(s) */}
-          <View style={styles.actions} pointerEvents="box-none">
+          <View style={[styles.actions, INNER_LAB_BUILD && { marginBottom: 0 }]} pointerEvents="box-none">
             <TouchableOpacity
               onPress={async () => {
                 if (navigating) return;
@@ -3934,6 +3934,23 @@ const openInnerFlame = useCallback(async () => {
               >
                 <Text style={styles.endPausedJourneyText}>End this night</Text>
               </TouchableOpacity>
+            )}
+            {INNER_LAB_BUILD && !quickCalmVisible && (
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel="Quick Rituals"
+                accessibilityHint="Choose Point Zero, Clean Slate or Inner Flame"
+                disabled={navigating}
+                onPress={() => setShowPicker(true)}
+                style={({ pressed }) => ({
+                  minHeight: 44, paddingHorizontal: 18, alignItems: 'center', justifyContent: 'center',
+                  opacity: pressed ? .6 : 1,
+                })}
+              >
+                <Text style={{ fontFamily: 'CalSans-SemiBold', color: '#efd4ac', fontSize: 15 }}>
+                  Quick Rituals
+                </Text>
+              </Pressable>
             )}
           </View>
         </View>
@@ -4049,18 +4066,18 @@ const openInnerFlame = useCallback(async () => {
           />
 
           {/* Centered card */}
-          <View
+          <View pointerEvents="box-none"
             style={{
               flex: 1,
               justifyContent: 'center',
               alignItems: 'center',
               paddingHorizontal: scale(24),
+              paddingVertical: Math.max(insets.top, insets.bottom, 16),
             }}
           >
-            <View
-              style={{
-                width: '100%',
-                maxWidth: scale(420),
+            <ScrollView
+              style={{ flexGrow: 0, width: '100%', maxWidth: scale(420), borderRadius: scale(20) }}
+              contentContainerStyle={{
                 borderRadius: scale(20),
                 paddingVertical: verticalScale(18),
                 paddingHorizontal: scale(18),
@@ -4414,7 +4431,7 @@ const openInnerFlame = useCallback(async () => {
                   </Text>
                 </Pressable>
               </View>
-            </View>
+            </ScrollView>
           </View>
         </View>
       </Modal>

@@ -577,7 +577,7 @@ export default function SplashScreen() {
         >
           {/* Prewarm behind the movie. At the cut, use the existing native fade
               once. An early skip locks in the original image for this replay. */}
-          {preview && focused && (showVideo || shaderReady) ? (
+          {labOrbs && focused && (!preview || showVideo || shaderReady) ? (
             <SplashAwakening ready={uiReady && shaderReady && !showVideo}
               size={layout.shaderSize} inset={layout.shaderInset}>
               <LabProceduralOrb fingerprint={fingerprint}

@@ -15,14 +15,8 @@ jest.mock('react-native-safe-area-context', () => ({ useSafeAreaInsets: () => ({
 jest.mock('expo-linear-gradient', () => ({ LinearGradient: 'Gradient' }));
 jest.mock('../../core/personalOrb', () => ({ personalOrbSeed: async () => 123456789 }));
 jest.mock('../../core/innerLab', () => ({ INNER_LAB_BUILD: true }));
-import { LabOrbSession, useLabOrbs } from '../../components/LabOrbSession';
+import { LabOrbSession } from '../../components/LabOrbSession';
 jest.mock('../../components/LabProceduralOrb', () => 'Orb');
-
-function EnabledWithin() {
-  const [, enable] = useLabOrbs();
-  React.useEffect(() => enable(true), [enable]);
-  return <WithinScreen />;
-}
 
 describe('Within idle return', () => {
   let screen: ReactTestRenderer;
@@ -38,9 +32,14 @@ describe('Within idle return', () => {
     jest.useRealTimers();
   });
 
-  it('waits for readiness and gives a full ten seconds after the last finger lifts', () => {
+  async function launch() {
+    await act(async () => { screen = TestRenderer.create(<LabOrbSession><WithinScreen /></LabOrbSession>); });
+    expect(orb()).toBeDefined();
+  }
+
+  it('waits for readiness and gives a full ten seconds after the last finger lifts', async () => {
     mockParams = { material: 'guardian', autoReturn: true };
-    act(() => { screen = TestRenderer.create(<LabOrbSession><EnabledWithin /></LabOrbSession>); });
+    await launch();
     expect(orb().material).toBe('guardian');
     advance(15000);
     act(() => orb().onReadyChange(true));
@@ -54,14 +53,16 @@ describe('Within idle return', () => {
     expect(mockNavigation.goBack).toHaveBeenCalledTimes(1);
   });
 
-  it('cycles twelve paired fingerprints, wraps and restores Original', () => {
+  it('cycles twelve paired fingerprints, wraps and restores Original', async () => {
     mockParams = { material: 'guardian', autoReturn: true };
-    act(() => { screen = TestRenderer.create(<LabOrbSession><EnabledWithin /></LabOrbSession>); });
+    await launch();
     act(() => orb().onReadyChange(true));
     const press = (accessibilityLabel: string) => {
       act(() => screen.root.findAll(node => node.props.accessibilityLabel === accessibilityLabel)[0].props.onPress());
     };
     const name = () => screen.root.findAll(node => node.props.accessibilityLiveRegion === 'polite')[0].props.children;
+    expect(name()).toBe('Mine');
+    press('Show original orb');
     expect(name()).toBe('Original');
     const seen = new Set();
     for (let i = 0; i < 12; i++) {
@@ -82,10 +83,12 @@ describe('Within idle return', () => {
   });
 
   it('keeps Mine on the ember face and returns to the named designs', async () => {
-    act(() => { screen = TestRenderer.create(<LabOrbSession><EnabledWithin /></LabOrbSession>); });
+    await launch();
     act(() => orb().onReadyChange(true));
     const button = (name: string) => screen.root.findAll(n => n.props.accessibilityLabel === name)[0];
     const label = () => screen.root.findAll(n => n.props.accessibilityLiveRegion === 'polite')[0].props.children;
+    act(() => button('Next fingerprint').props.onPress());
+    expect(label()).toBe('Tide');
     await act(async () => { await button('My fingerprint').props.onPress(); });
     expect(label()).toBe('Mine');
     act(() => button('Flame').props.onPress());
@@ -95,9 +98,9 @@ describe('Within idle return', () => {
     expect(label()).toBe('Tide');
   });
 
-  it('allows manual return with the timer off and ignores duplicate close events', () => {
+  it('allows manual return with the timer off and ignores duplicate close events', async () => {
     mockParams = { material: 'inner', autoReturn: false };
-    act(() => { screen = TestRenderer.create(<LabOrbSession><EnabledWithin /></LabOrbSession>); });
+    await launch();
     expect(orb().material).toBe('inner');
     act(() => orb().onReadyChange(true));
     advance(60000);

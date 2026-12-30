@@ -588,7 +588,7 @@ export default function SettingsModal({
                     <View style={{ flex: 1, paddingRight: 12 }}>
                       <Text style={{ fontFamily: 'CalSans-SemiBold', color: '#ffffff', fontSize: 13, marginBottom: 4 }}>Procedural orbs (Lab)</Text>
                       <Text style={{ fontFamily: 'Inter-ExtraLight', color: 'rgba(255,255,255,0.7)', fontSize: 12 }}>
-                        Try procedural orbs on Home and in the Garden player. Restarts restore the originals.
+                        Lab starts with your personal orb. Switch off to use the original artwork until the next launch.
                       </Text>
                       {labProceduralOrbs && labOrbStatus ? (
                         <Text style={{ fontSize: 11, color: 'rgba(210,170,90,0.95)', marginTop: 5 }}>{labOrbStatus}</Text>

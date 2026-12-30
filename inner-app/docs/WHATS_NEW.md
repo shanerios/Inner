@@ -6,6 +6,8 @@ This is the working release-notes ledger for Inner. Add user-visible improvement
 
 Current production baseline: Inner 3.7 · iOS build 2092 and Android version code 75, both live
 
+- Inner Lab starts with your personal procedural orb. You can switch to the original artwork for the session in Settings.
+- In Lab, open Quick Rituals below the main Home button anytime to choose Point Zero, Clean Slate or Inner Flame.
 - In Lab, tap Mine in Within for a fingerprint saved on this installation. The selected pattern appears on both Home orbs, the splash preview, Garden, soundscape players, Point Zero, Clean Slate and Inner Flame. Use Flame in Within to examine the copper surface. In Inner Flame, its light rises with each breath.
 - In Lab, Home reuses the last rendered image for each orb while breathing and light effects continue.
 - In Lab, compare 12 fingerprints in Within. Your selection follows you Home on both breathing orbs for this session. Tap its name in Within to restore Original.
