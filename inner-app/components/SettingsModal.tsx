@@ -36,6 +36,9 @@ export interface SettingsModalProps {
   visible: boolean;
   labProceduralOrbs?: boolean;
   labOrbStatus?: string;
+  withinIdle?: boolean;
+  onWithinIdleChange?: (value: boolean) => void;
+  onOpenWithin?: () => void;
   onPreviewLabSplash?: () => void;
   onLabProceduralOrbsChange?: (enabled: boolean) => void;
   onClose: () => void;
@@ -73,6 +76,9 @@ export default function SettingsModal({
   visible,
   labProceduralOrbs = false,
   labOrbStatus,
+  withinIdle,
+  onWithinIdleChange,
+  onOpenWithin,
   onPreviewLabSplash,
   onLabProceduralOrbsChange,
   onClose,
@@ -596,6 +602,23 @@ export default function SettingsModal({
                       thumbColor={labProceduralOrbs ? '#1F233A' : '#EDEAF6'}
                     />
                   </View>
+                  {labProceduralOrbs && onWithinIdleChange && (
+                    <View style={{ flexDirection: 'row', alignItems: 'center', paddingTop: 16 }}>
+                      <Text style={{ flex: 1, color: '#edeaf6', fontSize: 13, paddingRight: 12 }}>
+                        Leave Within after 10 seconds of inactivity
+                      </Text>
+                      <Switch accessibilityLabel="Leave Within after 10 seconds of inactivity"
+                        value={withinIdle} onValueChange={onWithinIdleChange} />
+                    </View>
+                  )}
+                  {labProceduralOrbs && onOpenWithin && (
+                    <TouchableOpacity accessibilityRole="button" onPress={onOpenWithin}
+                      style={{ paddingVertical: 14, alignItems: 'center' }}>
+                      <Text style={{ fontFamily: 'CalSans-SemiBold', color: '#E2C18D', fontSize: 16 }}>
+                        Explore Within
+                      </Text>
+                    </TouchableOpacity>
+                  )}
                   {labProceduralOrbs && onPreviewLabSplash && (
                     <TouchableOpacity accessibilityRole="button" onPress={onPreviewLabSplash}
                       style={{ paddingVertical: 14, alignItems: 'center' }}>

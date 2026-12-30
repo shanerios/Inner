@@ -6,6 +6,8 @@ This is the working release-notes ledger for Inner. Add user-visible improvement
 
 Current production baseline: Inner 3.7 · iOS build 2092 and Android version code 75, both live
 
+- Morning Return now prompts only on the first app opening of each local day. Returning Home won’t bring back a dismissed card.
+- In Lab, spread two fingers on either procedural Home orb to explore Within. Pinch in at normal size to return, or let Within close after 10 idle seconds. You can turn off the timer in Settings.
 - In Lab, swipe up on the procedural Home orb to see drifting stardust, shimmering stars and an amber glow that follows the Guardians orb’s breath.
 - With procedural orbs enabled in Lab, the Inner orb on Home lights up with each breath. The splash preview also has a brighter pulse.
 - In the Lab splash preview, the orb takes one gentle breath as light rises inside it and moves across its surface. Replay it from Settings with procedural orbs enabled.

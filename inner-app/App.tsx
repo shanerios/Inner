@@ -11,6 +11,8 @@ import { IntentionProvider } from './core/IntentionProvider';
 import { BreathProvider } from './core/BreathProvider';
 import { createStackNavigator, CardStyleInterpolators } from "@react-navigation/stack";
 
+import WithinScreen from './screens/WithinScreen';
+import { INNER_LAB_BUILD } from './core/innerLab';
 import SplashScreen from "./screens/SplashScreen";
 import IntroScreen from "./screens/IntroScreen";
 import AccountCreateScreen from "./screens/AccountCreateScreen";
@@ -147,6 +149,7 @@ Sentry.init({
 initializeMemoryTelemetry();
 
 type RootStackParamList = {
+  Within: { material: 'inner' | 'guardian'; autoReturn: boolean };
   Splash: { labPreview: true } | undefined;
   Intro: undefined;
   Intention: undefined;
@@ -578,6 +581,7 @@ export default Sentry.wrap(function App() {
                   },
                 }}
               >
+                {INNER_LAB_BUILD && <Stack.Screen name="Within" component={WithinScreen} options={{ gestureEnabled: false }} />}
                 <Stack.Screen name="Splash" component={SplashScreen} />
                 <Stack.Screen name="Intro" component={IntroScreen} />
                 <Stack.Screen

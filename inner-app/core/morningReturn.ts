@@ -1,3 +1,4 @@
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import { getPendingLucidSignalReflection, type LucidSignalNight } from './lucidSignalLearning';
 import { loadJourneyMemory, pendingOvernightReflection, type JourneyMemoryState } from './journeyMemory';
 import { practiceLinkFromOvernightSession, type PracticeLinkSnapshot } from './practiceContext';
@@ -61,8 +62,19 @@ export async function loadPendingMorningReturn(now = Date.now()): Promise<Pendin
   return recognitionIntention ? { ...pending, recognitionIntention } : pending;
 }
 
+const FIRST_OPEN_DAY = 'inner.morningReturn.firstOpenDay.v1';
+
+// Record the opening even when no reflection is due yet. Manual review stays independent.
+export async function loadFirstOpenMorningReturn(now = new Date()) {
+  const day = [now.getFullYear(), now.getMonth() + 1, now.getDate()].join('-');
+  if (await AsyncStorage.getItem(FIRST_OPEN_DAY) === day) return null;
+  await AsyncStorage.setItem(FIRST_OPEN_DAY, day);
+  return loadPendingMorningReturn(now.getTime());
+}
+
 export const MORNING_RETURN_BLOCKED_ROUTES = new Set([
   'Splash',
+  'Within',
   'Intro',
   'Intention',
   'EssenceScreen',

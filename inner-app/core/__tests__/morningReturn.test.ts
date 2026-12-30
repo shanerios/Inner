@@ -8,6 +8,7 @@ jest.mock('@react-native-async-storage/async-storage', () =>
 import {
   canPresentMorningReturn,
   canShowMorningReturnContinuation,
+  loadFirstOpenMorningReturn,
   loadPendingMorningReturn,
   selectPendingMorningReturn,
 } from '../morningReturn';
@@ -45,6 +46,17 @@ function overnightSession(overrides: Record<string, unknown> = {}) {
 describe('global Morning Return selection', () => {
   beforeEach(async () => {
     await AsyncStorage.clear();
+  });
+
+  it('counts the first opening even without a due reflection and resets at local midnight', async () => {
+    const evening = new Date(2026, 11, 31, 23, 59);
+    expect(await loadFirstOpenMorningReturn(evening)).toBeNull();
+    const key = 'inner.morningReturn.firstOpenDay.v1';
+    expect(await AsyncStorage.getItem(key)).toBe('2026-12-31');
+    expect(await loadFirstOpenMorningReturn(evening)).toBeNull();
+    await loadFirstOpenMorningReturn(new Date(2027, 0, 1));
+    expect(await AsyncStorage.getItem(key)).toBe('2027-1-1');
+    expect(canPresentMorningReturn('Within')).toBe(false);
   });
 
   it('prioritizes the exact eligible Overnight Journey', () => {
@@ -120,6 +132,9 @@ describe('global Morning Return selection', () => {
       sessions: [overnightSession({ nightPlanId: plan.id })],
     }));
 
+    await expect(loadFirstOpenMorningReturn(new Date(1_100))).resolves.toMatchObject({ nightPlanId: plan.id });
+    await expect(loadFirstOpenMorningReturn(new Date(1_101))).resolves.toBeNull();
+    // Manual review remains available.
     await expect(loadPendingMorningReturn(1_100)).resolves.toEqual(expect.objectContaining({
       nightPlanId: plan.id,
       recognitionIntention: expect.objectContaining({ sign: 'Water' }),

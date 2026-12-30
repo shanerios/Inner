@@ -13,7 +13,8 @@ import HomeAuraContinuity from '../components/HomeAuraContinuity';
 import SettingsModal from '../components/SettingsModal';
 import { useLabOrbs } from '../components/LabOrbSession';
 import { GuardianOrbLight } from '../components/GuardianOrbLight';
-import { HomeOrbLight } from '../components/OrbLight';
+import { useWithinSpread } from '../hooks/useWithinSpread';
+import { HomeOrbLight, useOrbMotion } from '../components/OrbLight';
 import LabProceduralOrb from '../components/LabProceduralOrb';
 import { INNER_LAB_BUILD } from '../core/innerLab';
 import { trackOnboardingCompletedIfStarted } from '../core/onboardingAnalytics';
@@ -1613,12 +1614,20 @@ const loop = Animated.loop(
 
     // Prevent double-firing when we trigger during update
     const panHandledRef = useRef(false);
+  const [labProceduralOrbs, setLabProceduralOrbs] = useLabOrbs();
+  const [withinIdle, setWithinIdle] = React.useState(true);
+  const withinMotion = useOrbMotion();
+  const returningFromWithin = useRef(false);
+  const spreadEnabled = labProceduralOrbs && isFocused && !gesturesDisabled &&
+    !introWelcomeVisible && !quickCalmVisible && !showReviewPrompt;
+
     // Edge-aware horizontal swipe to navigate between tabs
 const pan = useMemo(
   () =>
     Gesture.Pan()
       .enabled(!gesturesDisabled)
       .runOnJS(true)
+      .maxPointers(spreadEnabled ? 1 : 10)
       .activeOffsetX([-scale(10), scale(10)]) // slightly easier to activate horizontal intent
       .failOffsetY([-verticalScale(16), verticalScale(16)]) // allow a bit more vertical drift before failing
       .minDistance(scale(10))
@@ -1670,7 +1679,7 @@ const pan = useMemo(
         }
       })
       .onFinalize(() => { panHandledRef.current = false; }),
-  [gesturesDisabled, SCREEN_W, goToChambers, goToSoundscapes, SWIPE_THRESHOLD, EDGE_GUARD]
+  [spreadEnabled, gesturesDisabled, SCREEN_W, goToChambers, goToSoundscapes, SWIPE_THRESHOLD, EDGE_GUARD]
 );
 
   // Fallback short-gesture detection (fling) in case Pan is being intercepted by RN scroll responders
@@ -1817,11 +1826,6 @@ const pan = useMemo(
   [gesturesDisabled]
 );
 
-  // Combine pan + fling; whichever recognizes first will win
-  const rootGesture = useMemo(
-  () => Gesture.Race(pan, Gesture.Exclusive(flingLeft, flingRight, flingDown), flingUp),
-  [pan, flingLeft, flingRight, flingDown, flingUp]
-);
   const navControlsGesture = useMemo(() => Gesture.Native(), []);
   // Some Android devices (gesture nav, certain emulators) report a smaller `window` height than the full
   // device screen. Use `screen` height to compute any extra space below the window and bleed the BG into it.
@@ -1846,13 +1850,6 @@ const pan = useMemo(
     player.play();
   });
 
-  useFocusEffect(useCallback(() => {
-    // Flip guardian orb back to default when returning from Guardian screen
-    if (isGuardianOrbRef.current) {
-      flipDefaultFnRef.current?.();
-    }
-  }, []));
-
   const SIGIL_JOURNAL = require('../assets/sigils/journal_button.png');
   const SIGIL_COMMUNITY = require('../assets/sigils/community_button.png');
   const HALO_LAVENDER = require('../assets/sigils/sigil_halo_lavender.png');
@@ -1867,7 +1864,7 @@ const QUICKCALM_BREATH = require('../assets/audio/quickcalm_breath_v1_mastered.m
   // --- Guardian Orb flip state ---
   const [activeOrbSrc, setActiveOrbSrc] = React.useState<any>(DEFAULT_ORB_SRC);
   // Session-only, opt-in Lab experiment. Relaunch always restores the original PNGs.
-  const [labProceduralOrbs, setLabProceduralOrbs] = useLabOrbs();
+
   const [labOrbStatus, setLabOrbStatus] = React.useState('Waiting for Home');
   const orbFlipScaleX = useRef(new Animated.Value(1)).current;
   const orbFlipAnimatingRef = useRef(false);
@@ -2419,6 +2416,12 @@ const ORB_TOP   = videoToScreenY(PORTAL_VIDEO_Y) - ORB_WIDTH / 2;
 
   useFocusEffect(
     useCallback(() => {
+      // Within is part of this Home visit. Preserve the face and entry checks.
+      if (returningFromWithin.current) {
+        returningFromWithin.current = false;
+        return;
+      }
+      if (isGuardianOrbRef.current) flipDefaultFnRef.current?.();
       let cancelled = false;
       setDailyChecked(false);
       morningReturnContinuation.setHomeEntryReady(false);
@@ -2621,9 +2624,34 @@ const lastOrbTapRef = useRef(0);
 const orbTapTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 const ORB_DOUBLE_TAP_DELAY = 260;
 
+const cancelOrbTap = useCallback(() => {
+  if (orbTapTimeoutRef.current) clearTimeout(orbTapTimeoutRef.current);
+  orbTapTimeoutRef.current = null;
+  lastOrbTapRef.current = 0;
+}, []);
+const openWithin = useCallback(() => {
+  if (!navigation.isFocused() || orbFlipAnimatingRef.current || returningFromWithin.current) return;
+  cancelOrbTap();
+  returningFromWithin.current = true;
+  setShowSettings(false);
+  void Haptics.selectionAsync().catch(() => {});
+  navigation.navigate('Within', {
+    material: isGuardianOrbRef.current ? 'guardian' : 'inner',
+    autoReturn: withinIdle,
+  });
+}, [cancelOrbTap, navigation, withinIdle]);
+const spread = useWithinSpread(spreadEnabled, orbBoundsRef, cancelOrbTap, openWithin);
+const rootGesture = useMemo(() => {
+  const swipes = Gesture.Race(pan, Gesture.Exclusive(flingLeft, flingRight, flingDown), flingUp);
+  return spreadEnabled ? Gesture.Race(spread.gesture, swipes) : swipes;
+}, [pan, flingLeft, flingRight, flingDown, flingUp, spread.gesture, spreadEnabled]);
+const spreadVisual = spreadEnabled && withinMotion ? spread.progress : null;
+
+
 // Double-tap handler: second tap within ORB_DOUBLE_TAP_DELAY triggers Quick Calm.
 // If no second tap arrives, a single tap is handled by handleOrbTap.
 const handleOrbPress = React.useCallback(async () => {
+  if ((spreadEnabled && spread.multi.current) || returningFromWithin.current) return;
   const now = Date.now();
   const last = lastOrbTapRef.current;
 
@@ -2655,9 +2683,10 @@ const handleOrbPress = React.useCallback(async () => {
     // Only treat it as a single tap if no second tap arrived in time
     handleOrbTap();
   }, ORB_DOUBLE_TAP_DELAY);
-}, [handleOrbTap, triggerQuickCalm]);
+}, [handleOrbTap, triggerQuickCalm, spreadEnabled, spread.multi]);
 
 const handleOrbLongPress = async () => {
+  if ((spreadEnabled && spread.multi.current) || returningFromWithin.current) return;
   await Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
   setShowLunarModal(true);
 };
@@ -3253,6 +3282,9 @@ const openInnerFlame = useCallback(async () => {
 
       {/* Portal / Orb */}
       <View style={styles.portalWrap} pointerEvents="box-none">
+        {spreadVisual && <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, {
+          backgroundColor: '#02030a', opacity: Animated.multiply(spreadVisual, 0.76),
+        }]} />}
         {/* Orb layers — scaleY driven by guardian flip animation (vertical fold) */}
         <Animated.View
           style={{
@@ -3261,7 +3293,11 @@ const openInnerFlame = useCallback(async () => {
             top: ORB_TOP,
             width: ORB_WIDTH,
             height: ORB_WIDTH,
-            transform: [{ scaleY: orbFlipScaleX }],
+            transform: spreadVisual ? [
+              { translateY: Animated.multiply(spreadVisual, (SCREEN_H / 2 - ORB_TOP - ORB_WIDTH / 2) * 0.65) },
+              { scale: Animated.add(1, Animated.multiply(spreadVisual, 0.9)) },
+              { scaleY: orbFlipScaleX },
+            ] : [{ scaleY: orbFlipScaleX }],
           }}
         >
           {/* Base orb — source swaps between default and guardian at flip midpoint */}
@@ -4398,6 +4434,9 @@ const openInnerFlame = useCallback(async () => {
         labProceduralOrbs={labProceduralOrbs}
         onLabProceduralOrbsChange={(enabled) => { setLabOrbStatus('Waiting for Home'); setLabProceduralOrbs(enabled); }}
         labOrbStatus={labOrbStatus}
+        onOpenWithin={openWithin}
+        withinIdle={withinIdle}
+        onWithinIdleChange={setWithinIdle}
         onPreviewLabSplash={() => {
           setShowSettings(false);
           navigation.push('Splash', { labPreview: true });
