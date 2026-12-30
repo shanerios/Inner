@@ -1614,7 +1614,7 @@ const loop = Animated.loop(
 
     // Prevent double-firing when we trigger during update
     const panHandledRef = useRef(false);
-  const [labProceduralOrbs, setLabProceduralOrbs] = useLabOrbs();
+  const [labProceduralOrbs, setLabProceduralOrbs, orbFingerprint] = useLabOrbs();
   const [withinIdle, setWithinIdle] = React.useState(true);
   const withinMotion = useOrbMotion();
   const returningFromWithin = useRef(false);
@@ -3331,6 +3331,8 @@ const openInnerFlame = useCallback(async () => {
             ]}
           >
             <LabProceduralOrb
+              cacheFrame
+              fingerprint={orbFingerprint}
               material={isGuardianOrb ? 'guardian' : 'inner'}
               size={ORB_WIDTH}
               fallback={activeOrbSrc}

@@ -1,3 +1,4 @@
+import PracticeOrb from '../components/PracticeOrb';
 import { getRitualAudioUri } from '../core/ritualAudio';
 import React, { useRef, useEffect, useState } from 'react';
 import {
@@ -504,18 +505,20 @@ export default function CleanSlateScreen({ navigation }: any) {
               },
             ]}
           >
-            <Image
-              source={require('../assets/splash_ios.png')}
-              style={[
-                styles.innerOrb,
-                {
-                  width: orbSizing.innerDiameter,
-                  height: orbSizing.innerDiameter,
-                  borderRadius: orbSizing.innerDiameter / 2,
-                  transform: [{ translateX: orbSizing.translateX }],
-                },
-              ]}
-            />
+            <PracticeOrb size={orbSizing.innerDiameter} source={require('../assets/splash_ios.png')}>
+              <Image
+                source={require('../assets/splash_ios.png')}
+                style={[
+                  styles.innerOrb,
+                  {
+                    width: orbSizing.innerDiameter,
+                    height: orbSizing.innerDiameter,
+                    borderRadius: orbSizing.innerDiameter / 2,
+                    transform: [{ translateX: orbSizing.translateX }],
+                  },
+                ]}
+              />
+            </PracticeOrb>
           </Animated.View>
         </View>
 

@@ -13,7 +13,7 @@ const ART_WORDMARK_Y = 1225;
 /** The live orb sits slightly larger than the painted one so that none of it shows around the edge. */
 const ORB_COVERAGE = 1.1;
 /** Visible sphere as a fraction of the orb image's square box. */
-const ORB_IMAGE_FILL = 0.765;
+export const ORB_IMAGE_FILL = 0.765;
 /** Resting scale applied to the orb view. */
 export const SPLASH_ORB_REST_SCALE = 1.15;
 

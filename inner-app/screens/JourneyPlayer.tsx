@@ -1,3 +1,4 @@
+import PracticeOrb from '../components/PracticeOrb';
 import { getCustomerInfoReady } from '../utils/revenueCat';
 import React, { useEffect, useRef, useState, useCallback, useMemo } from 'react';
 import { View, Text, StyleSheet, TouchableOpacity, BackHandler, Pressable, PanResponder, Animated, Easing, InteractionManager, Platform, AppState } from 'react-native';
@@ -104,7 +105,7 @@ export default function JourneyPlayer() {
   const route = useRoute();
   const navigation = useNavigation();
   const isFocused = useIsFocused();
-  const [labOrbs] = useLabOrbs();
+  const [labOrbs, , fingerprint] = useLabOrbs();
   const [gardenFrame, setGardenFrame] = useState<{ width: number; height: number }>();
   const posthog = usePostHog();
   const { id: legacyId, chamber = 'Chamber 1', trackId, proceduralJourneyId, openLiveMix } = (route.params || {}) as RouteParams;
@@ -2047,17 +2048,17 @@ const STORAGE_KEY = `playback:${selectedTrack?.id || legacyId || 'default'}`;
     ? gardenOrbLayout(gardenFrame?.width ?? windowWidth, gardenFrame?.height ?? windowHeight, insets.top)
     : null;
   const soundscapeOrbInterior = (
-    <>
+    <PracticeOrb size={soundscapeOrbSize} source={require('../assets/splash.webp')}>
       <OrbPortal
         size={soundscapeOrbSize}
         imageSource={require('../assets/splash.webp')}
       />
-    </>
+    </PracticeOrb>
   );
 
   const soundscapeOrbStack = gardenOrb ? (
     <View pointerEvents="none" style={{ width: gardenOrb.size, height: gardenOrb.size }}>
-      <LabProceduralOrb
+      <LabProceduralOrb fingerprint={fingerprint}
         material="inner"
         size={gardenOrb.size}
         active={isFocused}

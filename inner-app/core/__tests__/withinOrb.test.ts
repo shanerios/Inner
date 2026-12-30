@@ -14,10 +14,25 @@ describe('Within', () => {
     }
   });
 
+  it('draws the chosen Home fingerprint once without installing inspection controls', () => {
+    for (const face of ['inner', 'guardian'] as const) {
+      for (let index = 1; index <= 12; index++) {
+        const home = makeLabOrbHtml(face, 320, false, index);
+        expect(home).toContain(`let printIndex=${index};`);
+        expect(home).not.toContain('withinControl');
+        expect(home).not.toContain('touchstart');
+        expect(home.match(/engine.draw\(/g)).toHaveLength(1);
+      }
+    }
+  });
+
   it('transforms both surfaces and applies the inverse rotation to star positions', () => {
     const source = withinEngineSource();
     expect(source.match(/uniform mat3 uView/g)).toHaveLength(3);
-    expect(source.match(/uView\*N/g)).toHaveLength(2);
+    expect(source.match(/uView\*N/g)).toHaveLength(4);
+    expect(source.match(/vec3 stone=uView\*N/g)).toHaveLength(2);
+    expect(source).toContain('"uGrain","uTint","uPrint"');
+    expect(source).toContain('gl.uniform4fv(shader.uniforms.uPrint,prints[printIndex])');
     expect(source).toContain('aFeature.xyz*uView');
     expect(source).toContain('["uView","uResolution"');
     expect(source).toContain('gl.uniformMatrix3fv');

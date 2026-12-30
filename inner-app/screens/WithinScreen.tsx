@@ -1,3 +1,5 @@
+import { personalOrbSeed } from '../core/personalOrb';
+import { fingerprints, personalFormation } from '../core/orbFingerprints';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { AppState, Pressable, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import { useIsFocused, useNavigation, useRoute, type RouteProp } from '@react-navigation/native';
@@ -10,6 +12,7 @@ import { useLabOrbs } from '../components/LabOrbSession';
 import type { LabOrbMaterial } from '../core/labOrbHtml';
 
 const materials = {
+  ember: { name: 'Flame', image: require('../assets/images/inner_flame_orb.png') },
   guardian: { name: 'Guardians', image: require('../assets/images/guardian_orb.png') },
   inner: { name: 'Inner', image: require('../assets/images/orb-enhanced.png') },
 };
@@ -21,7 +24,9 @@ const controls = [
 export default function WithinScreen() {
   const navigation = useNavigation();
   const focused = useIsFocused();
-  const [enabled] = useLabOrbs();
+  const [enabled, , index, setIndex] = useLabOrbs();
+  const personal = React.useMemo(() => personalFormation(index), [index]);
+  const [seedError, setSeedError] = useState(false);
   const { width, height } = useWindowDimensions();
   const insets = useSafeAreaInsets();
   const { params } = useRoute<RouteProp<{ Within: { material: LabOrbMaterial; autoReturn: boolean } }, 'Within'>>();
@@ -32,6 +37,11 @@ export default function WithinScreen() {
   const [ready, setReady] = useState(false);
   const [status, setStatus] = useState('');
   const web = useRef<WebView>(null);
+  useEffect(() => {
+    if (!ready) return;
+    const slot = personal ? fingerprints.length : index;
+    web.current?.injectJavaScript(`window.withinFingerprint?.(${slot},${JSON.stringify(personal)});true;`);
+  }, [index, ready, personal]);
   const stopClock = useCallback(() => {
     if (idle.current !== null) clearTimeout(idle.current);
     idle.current = null;
@@ -61,19 +71,31 @@ export default function WithinScreen() {
   }, [restartClock, stopClock]);
   const usable = height - insets.top - insets.bottom;
   const compact = usable < 530;
-  const size = Math.max(1, Math.min(width * 0.92, usable - (compact ? 154 : 272), 620));
+  const size = Math.max(1, Math.min(width * 0.92, usable - (compact ? 204 : 316), 620));
   return (
     <LinearGradient colors={['#080b18', '#02030a', '#080916']}
       style={[styles.page, { paddingTop: insets.top, paddingBottom: insets.bottom }]}>
       <View style={styles.header}>
+        <Pressable style={styles.mine} accessibilityRole="button" disabled={!ready}
+          accessibilityLabel="My fingerprint" accessibilityState={{ selected: !!personal }}
+          onPressIn={stopClock} onPressOut={restartClock}
+          onPress={async () => {
+            setSeedError(false);
+            try {
+              const seed = await personalOrbSeed();
+              if (!leaving.current && navigation.isFocused()) setIndex(seed);
+            } catch { setSeedError(true); }
+          }}>
+          <Text style={personal ? styles.gold : styles.muted}>Mine</Text>
+        </Pressable>
         <Text style={styles.title}>Within</Text>
         <Pressable onPress={leave} accessibilityRole="button" hitSlop={8} style={styles.done}>
           <Text style={styles.gold}>Done</Text>
         </Pressable>
       </View>
       <View style={styles.picker}>
-        {(['inner', 'guardian'] as const).map(key => (
-          <Pressable key={key} accessibilityRole="button" accessibilityState={{ selected: key === material }}
+        {(['inner', 'guardian', 'ember'] as const).map(key => (
+          <Pressable key={key} accessibilityRole="button" accessibilityLabel={materials[key].name} accessibilityState={{ selected: key === material }}
             onPressIn={stopClock} onPressOut={restartClock} onPress={() => setMaterial(key)} style={[styles.choice, key === material && styles.selected]}>
             <Text style={key === material ? styles.gold : styles.muted}>{materials[key].name}</Text>
           </Pressable>
@@ -90,7 +112,23 @@ export default function WithinScreen() {
             fallback={materials[material].image} onReadyChange={setReady} onStatusChange={setStatus} />
         </View>}
       </View>
-      {!compact && <Text style={styles.hint}>{ready ? 'Drag to turn  ·  Pinch in at 1× to return' : status}</Text>}
+      <View style={styles.preview}>
+        {[-1, 1].map(direction => (
+          <Pressable key={direction} accessibilityRole="button" disabled={!ready}
+            accessibilityLabel={direction < 0 ? 'Previous fingerprint' : 'Next fingerprint'}
+            onPressIn={stopClock} onPressOut={restartClock}
+            onPress={() => setIndex(i => ((personal ? 0 : i) + direction + fingerprints.length) % fingerprints.length)}
+            style={[styles.control, direction === 1 && styles.next]}>
+            <Text style={ready ? styles.icon : styles.muted}>{direction < 0 ? '‹' : '›'}</Text>
+          </Pressable>
+        ))}
+        <Pressable accessibilityRole="button" accessibilityLabel="Show original orb" disabled={!ready}
+          onPressIn={stopClock} onPressOut={restartClock} onPress={() => setIndex(0)} style={styles.label}>
+          <Text style={styles.caption}>FINGERPRINT{index && !personal ? '   ' + String(index).padStart(2, '0') + ' / ' + (fingerprints.length - 1) : ''}</Text>
+          <Text accessibilityLiveRegion="polite" style={styles.gold}>{ready ? personal ? 'Mine' : fingerprints[index][0] : '—'}</Text>
+        </Pressable>
+      </View>
+      {!compact && <Text style={styles.hint}>{seedError ? 'Couldn’t load Mine. Tap Mine to retry.' : ready ? 'Drag to turn  ·  Pinch in at 1× to return' : status}</Text>}
       <View style={[styles.controls, !compact && { marginBottom: 28 }]}>
         {controls.map(([action, label, name]) => (
           <Pressable key={action} accessibilityRole="button" accessibilityLabel={name}
@@ -108,13 +146,18 @@ const styles = StyleSheet.create({
   page: { flex: 1, alignItems: 'center' },
   header: { height: 58, width: '100%', alignItems: 'center', justifyContent: 'center' },
   title: { fontFamily: 'CalSans-SemiBold', color: '#f5f0e9', fontSize: 25 },
+  mine: { position: 'absolute', left: 22, paddingVertical: 12 },
   done: { position: 'absolute', right: 22, paddingVertical: 12 },
-  picker: { flexDirection: 'row', backgroundColor: '#131522', borderRadius: 24, padding: 3 },
-  choice: { borderRadius: 22, minWidth: 108, minHeight: 44, justifyContent: 'center', alignItems: 'center' },
+  picker: { width: '94%', maxWidth: 360, flexDirection: 'row', backgroundColor: '#131522', borderRadius: 24, padding: 3 },
+  choice: { borderRadius: 22, flex: 1, minHeight: 44, justifyContent: 'center', alignItems: 'center' },
   selected: { backgroundColor: '#302938' },
   gold: { color: '#efcf9d', fontSize: 15, fontFamily: 'CalSans-SemiBold' },
   muted: { color: '#c2c5db', fontSize: 15 },
   stage: { flex: 1, justifyContent: 'center', alignItems: 'center' },
+  preview: { flexDirection: 'row', width: '78%', maxWidth: 280, alignItems: 'center', marginBottom: 6 },
+  next: { position: 'absolute', right: 0 },
+  label: { flex: 1, marginRight: 46, alignItems: 'center', justifyContent: 'center', minHeight: 46 },
+  caption: { color: '#afb2c8', fontSize: 10, letterSpacing: 1.4, marginBottom: 3 },
   hint: { color: '#b2b6cc', fontSize: 14, marginBottom: 18 },
   controls: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-evenly', width: '94%', maxWidth: 400 },
   control: { minHeight: 46, minWidth: 46, justifyContent: 'center', alignItems: 'center' },

@@ -1,3 +1,4 @@
+import PracticeOrb from '../components/PracticeOrb';
 // screens/OnboardingFlow.tsx
 import React, { useEffect, useRef, useState } from 'react';
 import { View, Text, StyleSheet, Animated, Easing, TextInput, TouchableOpacity } from 'react-native';
@@ -91,11 +92,13 @@ export default function OnboardingFlow({ navigation, onComplete }: Props) {
 
       {/* Orb */}
       <Animated.View style={[StyleSheet.absoluteFillObject, { justifyContent: 'center', alignItems: 'center', transform: [{ scale: orbScale }] }]}> 
-        <Animated.Image
-          source={require('../assets/images/orb-enhanced.png')}
-          resizeMode="contain"
-          style={{ width: 240, height: 240, opacity: 1 }}
-        />
+        <PracticeOrb size={240} artwork="home" source={require('../assets/images/orb-enhanced.png')}>
+          <Animated.Image
+            source={require('../assets/images/orb-enhanced.png')}
+            resizeMode="contain"
+            style={{ width: 240, height: 240, opacity: 1 }}
+          />
+        </PracticeOrb>
       </Animated.View>
 
       {/* Phase content */}

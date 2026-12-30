@@ -1,3 +1,4 @@
+import PracticeOrb from '../components/PracticeOrb';
 import React, { useEffect, useRef, useState } from 'react';
 import {
   Alert,
@@ -527,19 +528,21 @@ export default function PointZeroScreen({ navigation }: PointZeroScreenProps) {
             },
           ]}
         >
-          <Image
-            source={require('../assets/splash_ios.png')}
-            style={[
-              styles.innerOrbImage,
-              {
-                width: orbSizing.innerDiameter,
-                height: orbSizing.innerDiameter,
-                borderRadius: orbSizing.innerDiameter / 2,
-                transform: [{ translateX: orbSizing.translateX }],
-              },
-            ]}
-            resizeMode="contain"
-          />
+          <PracticeOrb size={orbSizing.innerDiameter} source={require('../assets/splash_ios.png')}>
+            <Image
+              source={require('../assets/splash_ios.png')}
+              style={[
+                styles.innerOrbImage,
+                {
+                  width: orbSizing.innerDiameter,
+                  height: orbSizing.innerDiameter,
+                  borderRadius: orbSizing.innerDiameter / 2,
+                  transform: [{ translateX: orbSizing.translateX }],
+                },
+              ]}
+              resizeMode="contain"
+            />
+          </PracticeOrb>
         </Animated.View>
       </View>
 

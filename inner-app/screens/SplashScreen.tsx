@@ -37,7 +37,7 @@ const TWELVE_HOURS_MS = 12 * 60 * 60 * 1000;
 
 const { width: SCREEN_W, height: SCREEN_H } = Dimensions.get('window');
 export default function SplashScreen() {
-  const [labOrbs] = useLabOrbs();
+  const [labOrbs, , fingerprint] = useLabOrbs();
   const route = useRoute();
   const focused = useIsFocused();
   const preview = labOrbs && (route.params as { labPreview?: boolean } | undefined)?.labPreview === true;
@@ -580,7 +580,7 @@ export default function SplashScreen() {
           {preview && focused && (showVideo || shaderReady) ? (
             <SplashAwakening ready={uiReady && shaderReady && !showVideo}
               size={layout.shaderSize} inset={layout.shaderInset}>
-              <LabProceduralOrb
+              <LabProceduralOrb fingerprint={fingerprint}
                 active material="inner" size={layout.shaderSize} fallback={orbSource}
                 fallbackScale={0.984 / 0.765} onReadyChange={setShaderReady}
               />

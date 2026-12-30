@@ -1,3 +1,4 @@
+import PracticeOrb from '../components/PracticeOrb';
 import { getRitualAudioUri } from '../core/ritualAudio';
 import React, { useEffect, useRef, useState } from 'react';
 import { usePostHog } from 'posthog-react-native';
@@ -689,15 +690,14 @@ export default function InnerFlameScreen({ navigation }: InnerFlameScreenProps) 
             />
 
             {/* Ember orb core — breathes with glowScale */}
-            <Animated.Image
-              source={require('../assets/images/inner_flame_orb.png')}
-              style={[
-                styles.innerOrb,
-                { width: innerOrbDiameter, height: innerOrbDiameter },
-                { transform: [{ scale: glowScale }] },
-              ]}
-              resizeMode="contain"
-            />
+            <Animated.View style={[styles.innerOrb, {
+              width: innerOrbDiameter, height: innerOrbDiameter, transform: [{ scale: glowScale }],
+            }]}>
+              <PracticeOrb artwork="ember" heat={glowOpacity} size={innerOrbDiameter} source={require('../assets/images/inner_flame_orb.png')}>
+                <Animated.Image source={require('../assets/images/inner_flame_orb.png')}
+                  style={{ width: innerOrbDiameter, height: innerOrbDiameter }} resizeMode="contain" />
+              </PracticeOrb>
+            </Animated.View>
           </View>
         </View>
 
