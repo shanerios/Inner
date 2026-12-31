@@ -1,3 +1,5 @@
+import JourneyActions from '../components/JourneyActions';
+import { NIGHT_DURATIONS as DURATIONS, loadSavedNights, removeNight, writeNight, type NightSettings, type SavedNight } from '../core/savedNights';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Alert, Modal, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import Slider from '@react-native-community/slider';
@@ -14,7 +16,6 @@ import {
   DEFAULT_PROCEDURAL_AUDIO_CONFIG,
   proceduralAudioEngine,
   ProceduralPlaybackSession,
-  ProceduralEnvironment,
   OVERNIGHT_WORLD_PROFILES,
 } from '../core/audio';
 import { getLucidSignalCuePlan, LucidSignalCuePlan } from '../core/lucidSignalLearning';
@@ -61,12 +62,11 @@ import { resolveMembership, type MembershipStatus } from '../src/core/subscripti
 import LabEntitlementSwitch from '../components/LabEntitlementSwitch';
 import { checkStartAccess, isPremiumOvernightEnvironment } from '../src/core/subscriptions/playbackPolicy';
 
-type OvernightEnvironment = Exclude<ProceduralEnvironment, 'none' | 'wind'>;
+type OvernightEnvironment = NightSettings['environment'];
 type OvernightFeel = 'gentle' | 'deep' | 'immersive';
 
 const ENVIRONMENTS: Array<{ id: OvernightEnvironment; label: string }> =
   OVERNIGHT_WORLD_PROFILES.map(({ id, label }) => ({ id, label }));
-const DURATIONS = [420, 450, 480, 540] as const;
 const FEELS: Array<{ id: OvernightFeel; label: string }> = [
   { id: 'gentle', label: 'Gentle' },
   { id: 'deep', label: 'Deep' },
@@ -262,6 +262,26 @@ export default function OvernightJourneyScreen() {
   const nightEnvironment: OvernightEnvironment | 'none' = recognitionOnly ? 'none' : environment;
   const nightMode = recognitionOnly ? 'recognition_only' as const : 'full' as const;
   const [voiceGuidance, setVoiceGuidance] = useState(true);
+  const [nights, setNights] = useState<SavedNight[]>([]);
+  const [expanded, setExpanded] = useState(false);
+  const [selectedId, setSelectedId] = useState<string>();
+  const [savingNotice, setSavingNotice] = useState('');
+  useEffect(() => {
+    if (!savingNotice) return;
+    const timer = setTimeout(() => setSavingNotice(''), 3500);
+    return () => clearTimeout(timer);
+  }, [savingNotice]);
+  const [readyToSave, setReadyToSave] = useState(false);
+  const selected = nights.find(n => n.id === selectedId);
+  const manual = !isExperimentNight && !adaptiveProposal && !route.params?.recommendationId && !suggestedConfiguration
+    && !route.params?.suggestedEnvironment && !route.params?.suggestedCuePlan;
+  const settings: NightSettings = { durationMinutes, environment, feel, signalId, signalGainScale, cuePlan, recognitionOnly, quietNight, voiceGuidance };
+  useEffect(() => {
+    let active = true;
+    if (manual) void loadSavedNights().then(list => { if (active) setNights(list); })
+      .catch(() => { if (active) Alert.alert('Saved nights unavailable', 'You can still set up tonight manually.'); });
+    return () => { active = false; };
+  }, [manual]);
   const [voicePack, setVoicePack] = useState<VoicePackProgress | null>(null);
   const [recognitionFocus, setRecognitionFocus] = useState<RecurringSignalFocus | null>(null);
   const [practiceState, setPracticeState] = useState<PracticeStateV1 | null>(null);
@@ -278,23 +298,18 @@ export default function OvernightJourneyScreen() {
 
   useEffect(() => {
     let active = true;
-    void getVoiceGuidanceEnabled().then(enabled => { if (active) setVoiceGuidance(enabled); });
-    return () => { active = false; };
-  }, []);
-
-  useEffect(() => {
-    let active = true;
     void (async () => {
-      const [storedSignal, storedPlan] = await Promise.all([getRecognitionSignalId(), getLucidSignalCuePlan()]);
+      const [storedSignal, storedPlan, voice] = await Promise.all([getRecognitionSignalId(), getLucidSignalCuePlan(), getVoiceGuidanceEnabled()]);
       const initialSignal = (adaptiveProposal?.proposedConfiguration.signalId as RecognitionSignalId | undefined)
         ?? (suggestedConfiguration?.signalId as RecognitionSignalId | undefined)
         ?? storedSignal;
       const storedLevel = await getRecognitionSignalGainScale(initialSignal);
       if (!active) return;
+      setVoiceGuidance(voice);
       setSignalId(initialSignal);
       setSignalGainScale(suggestedSignalGainScale ?? storedLevel);
       if (!adaptiveProposal?.proposedConfiguration.cuePlan && !suggestedConfiguration?.cuePlan && !route.params?.suggestedCuePlan) setCuePlan(storedPlan);
-    })();
+    })().catch(() => {}).finally(() => { if (active) setReadyToSave(true); });
     return () => { active = false; };
   }, [adaptiveProposal, route.params?.suggestedCuePlan, suggestedConfiguration, suggestedSignalGainScale]);
 
@@ -459,6 +474,43 @@ export default function OvernightJourneyScreen() {
       setSignalGainScale(fullJourneyGainRef.current);
     }
     setRecognitionOnly(!recognitionOnly);
+  };
+
+  const loadNight = async (night: SavedNight) => {
+    const s = night.settings;
+    if (!s.recognitionOnly) {
+      const access = await checkStartAccess({ kind: 'overnight_new', environment: s.environment });
+      if (!access.allowed) {
+        if (access.reason === 'membership_required') openPaywall(undefined, undefined, access.trigger);
+        else Alert.alert('Membership not confirmed', 'Please try again.');
+        return;
+      }
+    }
+    const full = s.recognitionOnly ? await getRecognitionSignalGainScale(s.signalId) : null;
+    await stopSignalPreview();
+    if (!navigation.isFocused()) return;
+    fullJourneyGainRef.current = full;
+    setEnvironment(s.recognitionOnly ? 'ocean' : s.environment);
+    setEnvironmentNotice(null);
+    setFeel(s.feel);
+    setDurationMinutes(s.durationMinutes);
+    setSignalId(s.signalId);
+    setSignalGainScale(s.recognitionOnly ? Math.min(s.signalGainScale, RECOGNITION_ONLY_SIGNAL_GAIN_CAP) : s.signalGainScale);
+    setCuePlan(s.cuePlan);
+    setQuietNight(s.quietNight);
+    setRecognitionOnly(s.recognitionOnly);
+    setVoiceGuidance(s.voiceGuidance);
+    setAccelerated(false);
+    setSavingNotice('');
+    setSelectedId(night.id);
+    setExpanded(false);
+  };
+
+  const saveNight = async (name: string, id?: string) => {
+    const list = await writeNight(name, settings, id);
+    setNights(list);
+    setSelectedId(list[0].id);
+    setSavingNotice(id ? 'Night updated' : 'Saved to Saved Nights');
   };
 
   const begin = async () => {
@@ -701,6 +753,37 @@ export default function OvernightJourneyScreen() {
           <Text style={[Typography.display, styles.intentionValue]}>Become Lucid</Text>
         </View>
 
+        {manual && readyToSave && nights.length > 0 && (
+          <View style={styles.testMode}>
+            <Pressable accessibilityRole="button" accessibilityState={{ expanded }}
+              onPress={() => setExpanded(!expanded)} style={{ paddingVertical: 10 }}>
+              <Text style={styles.testModeTitle}>SAVED NIGHTS · {nights.length}  {expanded ? '⌃' : '⌄'}</Text>
+              {!!selected && <Text style={styles.testModeCopy}>Loaded · {selected.title}</Text>}
+            </Pressable>
+            {expanded && nights.map(n => (
+              <View key={n.id} style={{ width: '100%', flexDirection: 'row', alignItems: 'center', paddingVertical: 6 }}>
+                <Pressable style={{ flex: 1 }} accessibilityRole="button" accessibilityLabel={'Load ' + n.title}
+                  onPress={() => void loadNight(n).catch(() => Alert.alert('Could not load night', 'Please try again.'))}>
+                  <Text style={styles.readyLine}>{n.title}</Text>
+                  <Text style={styles.testModeCopy}>
+                    {n.settings.recognitionOnly ? 'Recognition Only' : environmentLabel(n.settings.environment)} · {durationLabel(n.settings.durationMinutes)} · {recognitionSignalById(n.settings.signalId).name}
+                  </Text>
+                </Pressable>
+                <JourneyActions title={n.title}
+                  onSave={async name => setNights(await writeNight(name, n.settings, n.id))}
+                  onDuplicate={async name => setNights(await writeNight(name, n.settings))}
+                  onRemove={async () => {
+                    setNights(await removeNight(n.id));
+                    if (selectedId === n.id) {
+                      setSelectedId(undefined);
+                      setSavingNotice('');
+                    }
+                  }} />
+              </View>
+            ))}
+          </View>
+        )}
+
         {recognitionFocus && (
           <View style={styles.recognitionFocusCard}>
             <Text style={styles.label}>TONIGHT'S RECOGNITION FOCUS</Text>
@@ -872,6 +955,17 @@ export default function OvernightJourneyScreen() {
           </View>
         ) : null}
 
+        {manual && readyToSave && !accelerated && <>
+          {selected && <Pressable style={styles.previewSignalButton} accessibilityRole="button"
+            onPress={() => Alert.alert('Update saved night?', selected.title, [
+              { text: 'Cancel', style: 'cancel' },
+              { text: 'Update', onPress: () => void saveNight(selected.title, selected.id).catch(() => Alert.alert('Could not update night')) },
+            ])}>
+            <Text style={styles.previewSignalText}>Update {selected.title}</Text>
+          </Pressable>}
+          <JourneyActions onSave={name => saveNight(name)} />
+          {!!savingNotice && <Text accessibilityLiveRegion="polite" style={styles.readyLine}>{savingNotice}</Text>}
+        </>}
         <Pressable onPress={() => { void begin(); }} style={styles.begin} accessibilityRole="button">
           <Text style={styles.beginText}>BEGIN JOURNEY</Text>
         </Pressable>

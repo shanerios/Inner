@@ -6,7 +6,8 @@ This is the working release-notes ledger for Inner. Add user-visible improvement
 
 Current production baseline: Inner 3.7 · iOS build 2092 and Android version code 75, both live
 
-Nothing yet.
+- Save a named setup in Overnight Journey, then open Saved Nights to review it before starting a fresh night. You can update, rename, duplicate or remove a setup.
+- Use the ••• menu beside a saved created journey to rename it without losing the audio or remove it with confirmation.
 
 ## Inner 3.7 — iOS build 2092 · Android version code 75
 
