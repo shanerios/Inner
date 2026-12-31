@@ -2813,6 +2813,13 @@ const handleOrbLongPress = async () => {
   }
 };
 
+// TouchableOpacity suppresses the release tap after a recognized long press.
+const openQuickRituals = useCallback(() => {
+  if (navigating || quickCalmVisible || showPicker) return;
+  setShowPicker(true);
+  void Haptics.selectionAsync().catch(() => {});
+}, [navigating, quickCalmVisible, showPicker]);
+
 // --- Ritual quick-start handlers ---
 const openPointZero = useCallback(async () => {
   try { await Haptics.selectionAsync(); } catch {}
@@ -3823,6 +3830,13 @@ const openInnerFlame = useCallback(async () => {
           {/* Primary CTA(s) */}
           <View style={[styles.actions, INNER_LAB_BUILD && { marginBottom: 0 }]} pointerEvents="box-none">
             <TouchableOpacity
+              onLongPress={INNER_LAB_BUILD ? openQuickRituals : undefined}
+              delayLongPress={500}
+              accessibilityHint={INNER_LAB_BUILD ? 'Press and hold for Quick Rituals' : undefined}
+              accessibilityActions={INNER_LAB_BUILD ? [{ name: 'rituals', label: 'Open Quick Rituals' }] : undefined}
+              onAccessibilityAction={event => {
+                if (INNER_LAB_BUILD && event.nativeEvent.actionName === 'rituals') openQuickRituals();
+              }}
               onPress={async () => {
                 if (navigating) return;
                 setNavigating(true);
@@ -3924,6 +3938,12 @@ const openInnerFlame = useCallback(async () => {
                 </View>
               )}
             </TouchableOpacity>
+            {INNER_LAB_BUILD && !quickCalmVisible && (
+              <Text pointerEvents="none" accessible={false}
+                style={{ fontFamily: 'Inter-Regular', fontSize: 12, color: '#d2c5b5', marginBottom: 4 }}>
+                Hold for rituals
+              </Text>
+            )}
             {!!journeyContinuation && (
               <TouchableOpacity
                 onPress={endPausedJourney}
@@ -3934,23 +3954,6 @@ const openInnerFlame = useCallback(async () => {
               >
                 <Text style={styles.endPausedJourneyText}>End this night</Text>
               </TouchableOpacity>
-            )}
-            {INNER_LAB_BUILD && !quickCalmVisible && (
-              <Pressable
-                accessibilityRole="button"
-                accessibilityLabel="Quick Rituals"
-                accessibilityHint="Choose Point Zero, Clean Slate or Inner Flame"
-                disabled={navigating}
-                onPress={() => setShowPicker(true)}
-                style={({ pressed }) => ({
-                  minHeight: 44, paddingHorizontal: 18, alignItems: 'center', justifyContent: 'center',
-                  opacity: pressed ? .6 : 1,
-                })}
-              >
-                <Text style={{ fontFamily: 'CalSans-SemiBold', color: '#efd4ac', fontSize: 15 }}>
-                  Quick Rituals
-                </Text>
-              </Pressable>
             )}
           </View>
         </View>
