@@ -19,7 +19,9 @@ Current production baseline: Inner 3.7 · iOS build 2092 and Android version cod
 - In Lab, swipe up on the procedural Home orb to see drifting stardust, shimmering stars and an amber glow that follows the Guardians orb’s breath.
 - With procedural orbs enabled in Lab, the Inner orb on Home lights up with each breath. The splash preview also has a brighter pulse.
 - In the Lab splash preview, the orb takes one gentle breath as light rises inside it and moves across its surface. Replay it from Settings with procedural orbs enabled.
-- In Inner Lab, the procedural orb switch now also places the Garden player orb above the altar, adapting to the screen shape. Restarting restores the original artwork.
+- In Inner Lab, the procedural orb switch now also places the Garden player orb above the altar, adapting to the screen shape.
+- Save a named setup in Overnight Journey, then open Saved Nights to review it before starting a fresh night. You can update, rename, duplicate or remove a setup.
+- Use the ••• menu beside a saved created journey to rename it without losing the audio or remove it with confirmation.
 
 ## Inner 3.7 — iOS build 2092 · Android version code 75
 

@@ -7,6 +7,7 @@ jest.mock('@react-native-async-storage/async-storage', () =>
 import { createPersonalizedLucidJourney } from '../factoryJourneys';
 import {
   deletePersonalizedJourney,
+  renamePersonalizedJourney,
   loadPersonalizedJourneys,
   savePersonalizedJourney,
 } from '../personalizedJourneyStore';
@@ -42,4 +43,16 @@ describe('personalized journey store', () => {
     const [saved] = await savePersonalizedJourney('Quiet Return', journey, storage as any, () => 7);
     expect(await deletePersonalizedJourney(saved.id, storage as any)).toEqual([]);
   });
+});
+
+it('renames both titles without changing the saved audio or identity', async () => {
+  const storage = memoryStorage();
+  const journey = createPersonalizedLucidJourney({
+    intention: 'visualization', durationMinutes: 10, feel: 'immersive', familiarity: 'familiar',
+  });
+  const [before] = await savePersonalizedJourney('Typo', journey, storage);
+  await renamePersonalizedJourney(before.id, '  Night  ', storage);
+  const [after] = await loadPersonalizedJourneys(storage);
+  expect(after).toEqual({ ...before, title: 'Night', timeline: { ...before.timeline, title: 'Night' } });
+  await expect(renamePersonalizedJourney(before.id, '  ', storage)).rejects.toThrow();
 });

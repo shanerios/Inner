@@ -109,7 +109,26 @@ export async function deletePersonalizedJourney(
   id: string,
   storage: Storage = AsyncStorage,
 ): Promise<SavedPersonalizedJourney[]> {
-  const next = (await loadPersonalizedJourneys(storage)).filter(journey => journey.id !== id);
-  await storage.setItem(STORAGE_KEY, JSON.stringify(next));
-  return next;
+  return editSavedJourney(id, null, storage);
+}
+
+export async function renamePersonalizedJourney(id: string, name: string, storage: Storage = AsyncStorage) {
+  const title = name.trim().slice(0, 40);
+  if (!title) throw new Error('Missing name');
+  return editSavedJourney(id, title, storage);
+}
+
+// Preserve unknown fields and other entries, even when this version cannot play them.
+async function editSavedJourney(id: string, title: string | null, storage: Storage) {
+  const rows = JSON.parse((await storage.getItem(STORAGE_KEY)) ?? '[]');
+  if (!Array.isArray(rows)) throw new Error('Unreadable journeys');
+  const index = rows.findIndex(row => row?.id === id);
+  if (index < 0) throw new Error('Journey not found');
+  if (title === null) rows.splice(index, 1);
+  else {
+    rows[index].title = title;
+    rows[index].timeline.title = title;
+  }
+  await storage.setItem(STORAGE_KEY, JSON.stringify(rows));
+  return rows.map(parseSavedJourney).filter((row): row is SavedPersonalizedJourney => !!row).slice(0, MAX_SAVED_JOURNEYS);
 }

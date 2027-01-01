@@ -1,3 +1,4 @@
+import JourneyActions from '../components/JourneyActions';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Alert, Modal, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
@@ -10,6 +11,7 @@ import {
   DEFAULT_PROCEDURAL_AUDIO_CONFIG,
   createDreamIncubationJourney,
   deletePersonalizedJourney,
+  renamePersonalizedJourney,
   FACTORY_AUDIO_JOURNEYS,
   loadPersonalizedJourneys,
   proceduralAudioEngine,
@@ -350,18 +352,6 @@ export default function LucidJourneysScreen() {
     refresh();
     return () => { active = false; };
   }, []));
-
-  const removeSavedJourney = (journey: SavedPersonalizedJourney) => {
-    Alert.alert('Remove saved journey?', journey.title, [
-      { text: 'Cancel', style: 'cancel' },
-      {
-        text: 'Remove', style: 'destructive', onPress: () => {
-          void deletePersonalizedJourney(journey.id).then(setSavedJourneys);
-          setExpandedJourneyId(current => current === journey.id ? null : current);
-        },
-      },
-    ]);
-  };
 
   const useRecommendedPlan = async (plan: LucidSignalCuePlan) => {
     await setLucidSignalCuePlan(plan);
@@ -765,13 +755,16 @@ export default function LucidJourneysScreen() {
                         <Text style={styles.detailsPillText}>{journey.durationLabel.split(' · ')[0]}</Text>
                         <Ionicons name={expanded ? 'chevron-up' : 'chevron-down'} size={12} color="#CFC5F2" />
                       </Pressable>
+                      <JourneyActions title={journey.title}
+                        onSave={async name => setSavedJourneys(await renamePersonalizedJourney(journey.id, name))}
+                        onRemove={async () => {
+                          setSavedJourneys(await deletePersonalizedJourney(journey.id));
+                          setExpandedJourneyId(null);
+                        }} />
                     </View>
                     {expanded ? (
                       <View style={styles.savedDetails}>
                         <Text style={[Typography.body, styles.summary]}>{journey.summary}</Text>
-                        <Pressable onPress={() => removeSavedJourney(journey)} accessibilityRole="button" style={styles.removeButton}>
-                          <Text style={styles.removeText}>REMOVE</Text>
-                        </Pressable>
                       </View>
                     ) : null}
                   </View>
@@ -1192,7 +1185,7 @@ const styles = StyleSheet.create({
   androidCards: { transform: [{ translateY: 0 }] },
   journey: { alignItems: 'center', paddingHorizontal: 12 },
   journeyHeading: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 9 },
-  titleButton: { paddingVertical: 8, paddingLeft: 10 },
+  titleButton: { flexShrink: 1, paddingVertical: 8, paddingLeft: 10 },
   cardTitle: { color: '#F4F0FA', fontSize: 18, textAlign: 'center', textShadowColor: 'rgba(0,0,0,0.95)', textShadowRadius: 10 },
   detailsPill: { minHeight: 27, paddingHorizontal: 9, borderRadius: 14, flexDirection: 'row', alignItems: 'center', gap: 4, backgroundColor: 'rgba(7,9,19,0.58)', borderWidth: 1, borderColor: 'rgba(205,194,255,0.2)' },
   detailsPillText: { color: '#CFC5F2', fontFamily: 'Inter-Medium', fontSize: 9, letterSpacing: 0.4 },
