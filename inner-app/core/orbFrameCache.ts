@@ -2,7 +2,7 @@ import * as fs from 'expo-file-system/legacy';
 import type { LabOrbMaterial } from './labOrbHtml';
 
 // Bump when the shader, fingerprint geometry or canvas framing changes.
-const version = 1;
+const version = 2;
 export function framePath(surface: 'home' | 'splash', material: LabOrbMaterial, pixels: number, fingerprint: number, stage = 0) {
   if (!fs.cacheDirectory || !Number.isSafeInteger(fingerprint)) return;
   return fs.cacheDirectory + 'inner-orbs/' + surface + '-' + material + '/v' + version + '-' + pixels + '-' + fingerprint + (stage ? '-g' + stage : '') + '.png';

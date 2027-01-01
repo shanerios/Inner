@@ -6,7 +6,7 @@ export const fingerprints = [
   ['Drift', .19, .14, .58, 3.7],
   ['Crescent', 2.42, .54, -.18, 4.3],
   ['Ember', -.91, .06, -.72, 5.8],
-  ['Halo', .07, .7, .12, 6.1],
+  ['Halo', -.22, .36, .10, 6.1],
   ['Rift', 1.67, -.13, .19, 7.4],
   ['Mist', .76, -.39, -.47, 8.9],
   ['Current', -.12, .03, -.62, 9.3],
@@ -56,9 +56,9 @@ export function fingerprintLight(guardian: boolean, ember = false) {
       float branch=exp(-abs(fold+side*offset)*57.)*smoothstep(-.36,.26,dust+.48*cloud);
       float under=exp(-abs(fold-side*(offset*.85+.025*thread))*15.);
       float grains=smoothstep(.16,.44,thread+dust*.37);
-      glow+=branch*(.17+.24*uGrowth);
-      glow+=smoothstep(.25,.75,uGrowth)*(.105*under+.07*haze);
-      glow+=smoothstep(.5,1.,uGrowth)*(.29*grains*under+.16*strand);
+      glow+=depth*branch*(.17+.24*uGrowth);
+      glow+=depth*smoothstep(.25,.75,uGrowth)*(.105*under+.07*haze);
+      glow+=depth*smoothstep(.5,1.,uGrowth)*(.29*grains*under+.16*strand);
     }
     col+=mineral*glow*(1.0-clamp(col,0.0,1.0));
   }`;

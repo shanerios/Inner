@@ -17,6 +17,7 @@ type Props = {
   fallback: ImageSourcePropType;
   active: boolean;
   onInspection?: (event: 'within-touch' | 'within-release' | 'within-close') => void;
+  inspectionStage?: number;
   inspectionRef?: React.RefObject<WebView | null>;
   children?: React.ReactNode;
   fallbackScale?: number;
@@ -42,9 +43,14 @@ function RenderOrb({ stage, onInspection, inspectionRef, children, material, cac
     void findFrame(path).then(hit => { if (active) setUri(hit); });
     return () => { active = false; };
   }, [path]);
+  // Start Within on the selected artwork. Subsequent changes use the live
+  // inspector bridge so the current rotation and zoom survive each change.
+  const [initial] = useState({ fingerprint, stage });
+  const drawIndex = inspectionRef ? initial.fingerprint : fingerprint;
+  const drawStage = inspectionRef ? initial.stage : stage;
   const source = useMemo(() => uri !== undefined ? null : ({
-    html: makeLabOrbHtml(material, pixels, !!inspectionRef, fingerprint, snapshot, stage),
-  }), [material, pixels, inspectionRef, fingerprint, snapshot, uri, stage]);
+    html: makeLabOrbHtml(material, pixels, !!inspectionRef, drawIndex, snapshot, drawStage),
+  }), [material, pixels, inspectionRef, drawIndex, snapshot, uri, drawStage]);
   const imageSource = useMemo(() => uri ? { uri } : undefined, [uri]);
   useEffect(() => {
     onReadyChange?.(status === 'ready');
@@ -61,7 +67,7 @@ function RenderOrb({ stage, onInspection, inspectionRef, children, material, cac
   };
   useEffect(() => {
     const name = material === 'guardian' ? 'Guardians' : material === 'ember' ? 'Inner Flame' : 'Inner';
-    onStatusChange?.(status === 'ready' ? name + (path && uri === path ? ': saved frame ready' : ': procedural frame ready') : status === 'failed' ? name + ': PNG fallback (renderer unavailable)' : name + ': preparing renderer');
+    onStatusChange?.(status === 'ready' ? name + (path && uri === path ? ': saved frame ready' : ': procedural frame ready') : status === 'failed' ? name + ': Original artwork (renderer unavailable)' : name + ': preparing renderer');
   }, [status, material, onStatusChange, path, uri]);
   useEffect(() => {
     if (status !== 'loading') return;
@@ -131,9 +137,9 @@ function RenderOrb({ stage, onInspection, inspectionRef, children, material, cac
 }
 
 /** Mount only in Lab and while Home is visible. Original image is the fail-closed path. */
-export default function LabProceduralOrb({ onInspection, inspectionRef, children, material, cacheFrame, fingerprint = 0, size, fallback, fallbackScale, active, onReadyChange, onStatusChange }: Props) {
+export default function LabProceduralOrb({ onInspection, inspectionRef, inspectionStage, children, material, cacheFrame, fingerprint = 0, size, fallback, fallbackScale, active, onReadyChange, onStatusChange }: Props) {
   const days = useOrbDays();
-  const stage = isPersonalOrbSeed(fingerprint) ? growthStage(days) : 0;
+  const stage = isPersonalOrbSeed(fingerprint) ? (inspectionRef ? inspectionStage ?? 0 : growthStage(days)) : 0;
   const [foreground, setForeground] = useState(AppState.currentState === 'active');
   useEffect(() => {
     const sub = AppState.addEventListener('change', next => setForeground(next === 'active'));
@@ -141,7 +147,8 @@ export default function LabProceduralOrb({ onInspection, inspectionRef, children
   }, []);
   if (!INNER_LAB_BUILD || !active || !foreground) return <OriginalOrb source={fallback} scale={fallbackScale} />;
   // Key by material and pixel dimensions; stale ready messages cannot uncover a different material.
-  return <RenderOrb stage={stage} key={stage + ':' + String(cacheFrame) + ':' + !!inspectionRef + ':' + material + ':' + labOrbResolution(size, PixelRatio.get()) + ':' + fingerprint} fingerprint={fingerprint} cacheFrame={cacheFrame}
+  const variant = inspectionRef ? 'within' : [cacheFrame, fingerprint, stage].join(':');
+  return <RenderOrb stage={stage} key={[variant, material, labOrbResolution(size, PixelRatio.get())].join(':')} fingerprint={fingerprint} cacheFrame={cacheFrame}
     onInspection={onInspection} inspectionRef={inspectionRef} onReadyChange={onReadyChange} material={material} size={size} fallback={fallback} fallbackScale={fallbackScale} onStatusChange={onStatusChange}>
     {children}
   </RenderOrb>;

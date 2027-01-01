@@ -77,7 +77,9 @@ export default function WithinScreen() {
   }, [restartClock, stopClock]);
   const usable = height - insets.top - insets.bottom;
   const compact = usable < 530;
-  const size = Math.max(1, Math.min(width * 0.92, usable - (compact ? 204 : 360), 620));
+  const [stageHeight, setStageHeight] = useState<number>();
+  const available = stageHeight ?? usable - (compact ? 206 : 360);
+  const size = Math.max(1, Math.min(width * 0.92, available - 8, 620));
   return (
     <LinearGradient colors={['#080b18', '#02030a', '#080916']}
       style={[styles.page, { paddingTop: insets.top, paddingBottom: insets.bottom }]}>
@@ -108,9 +110,9 @@ export default function WithinScreen() {
           </Pressable>
         ))}
       </View>
-      <View style={styles.stage}>
+      <View style={styles.stage} onLayout={event => setStageHeight(Math.floor(event.nativeEvent.layout.height))}>
         {enabled && <View style={{ width: size, height: size }}>
-          <LabProceduralOrb material={material} size={size} inspectionRef={web} active={focused}
+          <LabProceduralOrb fingerprint={index} inspectionStage={stage} material={material} size={size} inspectionRef={web} active={focused}
             onInspection={event => {
               if (event === 'within-close') leave();
               else if (event === 'within-touch') stopClock();
@@ -178,7 +180,7 @@ const styles = StyleSheet.create({
   selected: { backgroundColor: '#302938' },
   gold: { color: '#efcf9d', fontSize: 15, fontFamily: 'CalSans-SemiBold' },
   muted: { color: '#c2c5db', fontSize: 15 },
-  stage: { flex: 1, justifyContent: 'center', alignItems: 'center' },
+  stage: { flex: 1, width: '100%', justifyContent: 'center', alignItems: 'center' },
   preview: { flexDirection: 'row', width: '78%', maxWidth: 280, alignItems: 'center', marginBottom: 6 },
   next: { position: 'absolute', right: 0 },
   label: { flex: 1, marginRight: 46, alignItems: 'center', justifyContent: 'center', minHeight: 46 },

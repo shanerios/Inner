@@ -35,11 +35,11 @@ its last view unmounts. Check service bindings on a subsequent cold launch.
   runtime representation, not the complex editable SVG gradient mesh master.
   This stage makes no claim of lower installed size, memory, or energy use.
 
-## Device validation (not yet run)
+## Device validation checklist
 
 1. Build the existing Lab profile from this branch; do not ship/merge first.
 2. Confirm the setting is absent in a production release build. Lab starts
-   with the original asset; flip both faces and compare against toggle ON.
+   with Mine. Compare both faces with the switch on and off.
 3. Compare crop/placement, edges and texture at phone and tablet dimensions,
    light/dark backgrounds, and iOS + Android WebView transparency.
 4. Exercise tap, double tap, long press, slow drag both directions, sigil,
@@ -50,16 +50,21 @@ its last view unmounts. Check service bindings on a subsequent cold launch.
    Test low-end device, context loss/WebView unavailable and fallback.
 7. Run `npm ci`, `npm run typecheck` and `npm test` in the app checkout.
 
-## Validation available before device build
+## Artwork review
 
-The fitted Home shader compiled, linked and rendered under Mesa GLES2;
-both prior Guardian shader passes were rendered under Mesa in the prototype.
-A Node WebGL test double verified both local HTML draw paths (one draw for
-Inner, three for Guardian), bounded resolution, fallback on missing context,
-GL error and context loss. Full React Native build, typecheck/Jest and mobile
-performance were not available in the editing environment. New Jest tests
-cover resolution and generated document syntax.
+The Android Lab build uses the original local seed across all three materials.
+The second revision of the frame cache refreshes Halo and the rim fade on
+evolved strands. Within starts with the selected fingerprint and retains its
+WebView during preview changes so the pose stays stable. Verify the first
+frame on entry, turn the surface toward the rim, and compare all growth stages.
 
+Rendered all 36 named combinations in local Chromium WebGL and checked the
+first and final stages after rotation. Pixel checks on the previous Lab build
+covered the original and procedural surfaces and cold launch cache reuse.
+The combined Lab build on Pixel 8 Pro showed Mine on Splash, Home and Within,
+the 30-day preview on all three materials, Guardians rotation and Halo on Flame.
+Returning to Mine restored the initial appearance. Device-specific checks still
+include iOS, small screens and sustained power use.
 
 ## Fallback size trial
 

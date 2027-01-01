@@ -106,3 +106,23 @@ it('loads a saved splash on a new mount and regenerates a corrupt image', async 
   expect(screen.root.findAllByType(Image)[0].props.source).toBe(77);
   act(() => screen.unmount());
 });
+
+it('opens Within with the selected formation and keeps its WebView while browsing', () => {
+  Object.defineProperty(AppState, 'currentState', { value: 'active', configurable: true });
+  const ref = { current: null };
+  const render = (index: number) => (
+    <LabProceduralOrb active material="guardian" size={270} fallback={42}
+      inspectionRef={ref} fingerprint={index} inspectionStage={3} />
+  );
+  let screen!: ReactTestRenderer;
+  act(() => { screen = TestRenderer.create(render(123456789)); });
+  const web = () => screen.root.findAllByType('WebView')[0];
+  const original = web();
+  const source = original.props.source;
+  expect(source.html).toContain('let growth=0.75;');
+  expect(source.html).toContain('let printIndex=13;');
+  act(() => screen.update(render(6)));
+  expect(web()).toBe(original);
+  expect(web().props.source).toBe(source);
+  act(() => screen.unmount());
+});
