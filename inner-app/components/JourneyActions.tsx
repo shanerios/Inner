@@ -35,7 +35,7 @@ export default function JourneyActions({ title, onSave, onDuplicate, onRemove }:
       <Text style={{ color: '#dcd0ff', fontSize: title ? 18 : 15 }}>{title ? '•••' : 'Save journey'}</Text>
     </Pressable>
     {mode && <Modal visible transparent animationType="fade" onRequestClose={close}>
-      <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : 'height'} style={styles.backdrop}>
+      <KeyboardAvoidingView enabled={Platform.OS === 'ios'} behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={styles.backdrop}>
         <View style={styles.sheet}>
           <Text style={styles.title}>{mode === 'menu' ? title : mode === 'copy' ? 'Duplicate journey' : title ? 'Rename journey' : 'Save overnight journey'}</Text>
           {mode === 'menu' ? <>
