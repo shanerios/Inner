@@ -4,6 +4,8 @@ import { expect, it, jest } from '@jest/globals';
 import TestRenderer, { act, type ReactTestRenderer } from 'react-test-renderer';
 import LabProceduralOrb from '../../components/LabProceduralOrb';
 
+jest.mock('@react-native-async-storage/async-storage', () =>
+  require('@react-native-async-storage/async-storage/jest/async-storage-mock'));
 jest.mock('../../core/innerLab', () => ({ INNER_LAB_BUILD: true }));
 jest.mock('react-native-webview', () => ({ WebView: 'WebView' }));
 

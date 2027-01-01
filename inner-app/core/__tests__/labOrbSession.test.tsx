@@ -5,6 +5,8 @@ import { LabOrbSession, useLabOrbs } from '../../components/LabOrbSession';
 import { personalOrbSeed } from '../personalOrb';
 
 let mockLab = true;
+jest.mock('@react-native-async-storage/async-storage', () =>
+  require('@react-native-async-storage/async-storage/jest/async-storage-mock'));
 jest.mock('../innerLab', () => ({ get INNER_LAB_BUILD() { return mockLab; } }));
 jest.mock('../personalOrb', () => ({ personalOrbSeed: jest.fn(async () => 123456789) }));
 

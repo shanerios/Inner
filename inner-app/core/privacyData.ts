@@ -1,3 +1,4 @@
+import { clearOrbGrowth } from './orbEvolution';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { secureRemoveItem } from './secureStorage';
 import { LUCID_SIGNAL_LEARNING_KEY, LUCID_SIGNAL_PLAN_KEY } from './lucidSignalLearning';
@@ -38,6 +39,7 @@ export async function clearPrivateUserData(): Promise<void> {
     AsyncStorage.removeItem(RECOGNITION_SIGNAL_KEY),
     AsyncStorage.removeItem(JOURNEY_MEMORY_KEY),
     AsyncStorage.removeItem(PRACTICE_HISTORY_KEY),
+    clearOrbGrowth(),
     AsyncStorage.removeItem(NIGHT_RECORDS_KEY),
     AsyncStorage.removeItem(RECURRING_SIGNAL_FOCUS_KEY),
     AsyncStorage.removeItem(SELECTED_RECOMMENDATION_KEY),

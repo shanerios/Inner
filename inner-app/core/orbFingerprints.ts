@@ -50,6 +50,16 @@ export function fingerprintLight(guardian: boolean, ember = false) {
     vec3 mineral=${ember ? 'vec3(1.,.48,.095)' : guardian ? 'vec3(.87,.53,.23)' : 'vec3(.32,.68,.91)'};
     col*=1.0+depth*(cloud*.26-.14*haze);
     ${detail}
+    if(uGrowth>0.0){
+      float offset=.105+.066*sin(field.x*5.+uPrint.w)+.048*cloud;
+      float side=sin(uPrint.w*2.3)>0.?1.:-1.;
+      float branch=exp(-abs(fold+side*offset)*57.)*smoothstep(-.36,.26,dust+.48*cloud);
+      float under=exp(-abs(fold-side*(offset*.85+.025*thread))*15.);
+      float grains=smoothstep(.16,.44,thread+dust*.37);
+      glow+=branch*(.17+.24*uGrowth);
+      glow+=smoothstep(.25,.75,uGrowth)*(.105*under+.07*haze);
+      glow+=smoothstep(.5,1.,uGrowth)*(.29*grains*under+.16*strand);
+    }
     col+=mineral*glow*(1.0-clamp(col,0.0,1.0));
   }`;
 }

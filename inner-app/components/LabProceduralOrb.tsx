@@ -1,3 +1,6 @@
+import { useOrbDays } from './LabOrbSession';
+import { growthStage } from '../core/orbEvolution';
+import { isPersonalOrbSeed } from '../core/orbFingerprints';
 import { framePath, findFrame, storeFrame, discardFrame } from '../core/orbFrameCache';
 import React, { useEffect, useMemo, useState } from 'react';
 import { AppState, Image, PixelRatio, StyleSheet, View, type ImageSourcePropType } from 'react-native';
@@ -25,12 +28,12 @@ function OriginalOrb({ source, scale = 1 }: { source: ImageSourcePropType; scale
   return <Image source={source} resizeMode="contain" accessible={false} style={[StyleSheet.absoluteFill, { width: '100%', height: '100%', transform: [{ scale }] }]} />;
 }
 
-function RenderOrb({ onInspection, inspectionRef, children, material, cacheFrame, fingerprint = 0, size, fallback, fallbackScale, onReadyChange, onStatusChange }: Omit<Props, 'active'>) {
+function RenderOrb({ stage, onInspection, inspectionRef, children, material, cacheFrame, fingerprint = 0, size, fallback, fallbackScale, onReadyChange, onStatusChange }: Omit<Props, 'active'> & { stage: number }) {
   const [status, setStatus] = useState<'loading' | 'ready' | 'failed'>('loading');
   const pixels = labOrbResolution(size, PixelRatio.get());
   const snapshot = !!cacheFrame && !inspectionRef;
   const path = snapshot && (cacheFrame === true || cacheFrame === 'splash')
-    ? framePath(cacheFrame === true ? 'home' : 'splash', material, pixels, fingerprint) : undefined;
+    ? framePath(cacheFrame === true ? 'home' : 'splash', material, pixels, fingerprint, stage) : undefined;
   // null waits for disk. undefined starts a fresh render.
   const [uri, setUri] = useState<string | null | undefined>(path ? null : undefined);
   useEffect(() => {
@@ -40,8 +43,8 @@ function RenderOrb({ onInspection, inspectionRef, children, material, cacheFrame
     return () => { active = false; };
   }, [path]);
   const source = useMemo(() => uri !== undefined ? null : ({
-    html: makeLabOrbHtml(material, pixels, !!inspectionRef, fingerprint, snapshot),
-  }), [material, pixels, inspectionRef, fingerprint, snapshot, uri]);
+    html: makeLabOrbHtml(material, pixels, !!inspectionRef, fingerprint, snapshot, stage),
+  }), [material, pixels, inspectionRef, fingerprint, snapshot, uri, stage]);
   const imageSource = useMemo(() => uri ? { uri } : undefined, [uri]);
   useEffect(() => {
     onReadyChange?.(status === 'ready');
@@ -129,6 +132,8 @@ function RenderOrb({ onInspection, inspectionRef, children, material, cacheFrame
 
 /** Mount only in Lab and while Home is visible. Original image is the fail-closed path. */
 export default function LabProceduralOrb({ onInspection, inspectionRef, children, material, cacheFrame, fingerprint = 0, size, fallback, fallbackScale, active, onReadyChange, onStatusChange }: Props) {
+  const days = useOrbDays();
+  const stage = isPersonalOrbSeed(fingerprint) ? growthStage(days) : 0;
   const [foreground, setForeground] = useState(AppState.currentState === 'active');
   useEffect(() => {
     const sub = AppState.addEventListener('change', next => setForeground(next === 'active'));
@@ -136,7 +141,7 @@ export default function LabProceduralOrb({ onInspection, inspectionRef, children
   }, []);
   if (!INNER_LAB_BUILD || !active || !foreground) return <OriginalOrb source={fallback} scale={fallbackScale} />;
   // Key by material and pixel dimensions; stale ready messages cannot uncover a different material.
-  return <RenderOrb key={String(cacheFrame) + ':' + !!inspectionRef + ':' + material + ':' + labOrbResolution(size, PixelRatio.get()) + ':' + fingerprint} fingerprint={fingerprint} cacheFrame={cacheFrame}
+  return <RenderOrb stage={stage} key={stage + ':' + String(cacheFrame) + ':' + !!inspectionRef + ':' + material + ':' + labOrbResolution(size, PixelRatio.get()) + ':' + fingerprint} fingerprint={fingerprint} cacheFrame={cacheFrame}
     onInspection={onInspection} inspectionRef={inspectionRef} onReadyChange={onReadyChange} material={material} size={size} fallback={fallback} fallbackScale={fallbackScale} onStatusChange={onStatusChange}>
     {children}
   </RenderOrb>;

@@ -8,7 +8,8 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { WITHIN_IDLE_MS } from '../core/withinGesture';
 import type { WebView } from 'react-native-webview';
 import LabProceduralOrb from '../components/LabProceduralOrb';
-import { useLabOrbs } from '../components/LabOrbSession';
+import { growthDays, growthStage } from '../core/orbEvolution';
+import { useLabOrbs, useOrbDays } from '../components/LabOrbSession';
 import type { LabOrbMaterial } from '../core/labOrbHtml';
 
 const materials = {
@@ -26,6 +27,10 @@ export default function WithinScreen() {
   const focused = useIsFocused();
   const [enabled, , index, setIndex] = useLabOrbs();
   const personal = React.useMemo(() => personalFormation(index), [index]);
+  const actual = growthStage(useOrbDays());
+  const [preview, setPreview] = useState<number | null>(null);
+  const stage = personal ? preview ?? actual : 0;
+  useEffect(() => { setPreview(null); }, [index]);
   const [seedError, setSeedError] = useState(false);
   const { width, height } = useWindowDimensions();
   const insets = useSafeAreaInsets();
@@ -41,8 +46,8 @@ export default function WithinScreen() {
   useEffect(() => {
     if (!ready) return;
     const slot = personal ? fingerprints.length : index;
-    web.current?.injectJavaScript(`window.withinFingerprint?.(${slot},${JSON.stringify(personal)});true;`);
-  }, [index, ready, personal]);
+    web.current?.injectJavaScript(`window.withinFingerprint?.(${slot},${JSON.stringify(personal)},${stage});true;`);
+  }, [index, ready, personal, stage]);
   const stopClock = useCallback(() => {
     if (idle.current !== null) clearTimeout(idle.current);
     idle.current = null;
@@ -72,7 +77,7 @@ export default function WithinScreen() {
   }, [restartClock, stopClock]);
   const usable = height - insets.top - insets.bottom;
   const compact = usable < 530;
-  const size = Math.max(1, Math.min(width * 0.92, usable - (compact ? 204 : 316), 620));
+  const size = Math.max(1, Math.min(width * 0.92, usable - (compact ? 204 : 360), 620));
   return (
     <LinearGradient colors={['#080b18', '#02030a', '#080916']}
       style={[styles.page, { paddingTop: insets.top, paddingBottom: insets.bottom }]}>
@@ -81,6 +86,7 @@ export default function WithinScreen() {
           accessibilityLabel="My fingerprint" accessibilityState={{ selected: !!personal }}
           onPressIn={stopClock} onPressOut={restartClock}
           onPress={async () => {
+            setPreview(null);
             setSeedError(false);
             try {
               const seed = await personalOrbSeed();
@@ -138,6 +144,15 @@ export default function WithinScreen() {
           )}
         </View>
       )}
+      {!compact && <View style={styles.growth}>
+        {personal && ready && <Pressable accessibilityRole="button" accessibilityLabel="Preview fingerprint growth"
+          accessibilityHint="Cycle through practice milestones. Your saved progress stays the same."
+          onPressIn={stopClock} onPressOut={restartClock} style={styles.growthButton}
+          onPress={() => setPreview(current => current === null ? (actual === 0 ? 1 : 0) : current === growthDays.length - 1 ? null : current + 1)}>
+          <Text style={styles.gold}>{preview === null ? (actual ? `Growth · ${growthDays[actual]} days · Preview` : 'Preview growth') :
+            `Preview · ${stage === 0 ? 'Day one' : growthDays[stage] + ' practice days'}`}</Text>
+        </Pressable>}
+      </View>}
       {!compact && <Text style={styles.hint}>{seedError ? 'Couldn’t load Mine. Tap Mine to retry.' : ready ? 'Drag to turn  ·  Pinch in at 1× to return' : status}</Text>}
       <View style={[styles.controls, !compact && { marginBottom: 28 }]}>
         {controls.map(([action, label, name]) => (
@@ -168,6 +183,8 @@ const styles = StyleSheet.create({
   next: { position: 'absolute', right: 0 },
   label: { flex: 1, marginRight: 46, alignItems: 'center', justifyContent: 'center', minHeight: 46 },
   caption: { color: '#afb2c8', fontSize: 10, letterSpacing: 1.4, marginBottom: 3 },
+  growth: { height: 44 },
+  growthButton: { minHeight: 44, paddingHorizontal: 16, justifyContent: 'center' },
   detailArea: { minHeight: 38, justifyContent: 'center', paddingHorizontal: 18 },
   detail: { color: '#d1c6b2', fontSize: 13, lineHeight: 19, textAlign: 'center' },
   hint: { color: '#b2b6cc', fontSize: 14, marginBottom: 18 },

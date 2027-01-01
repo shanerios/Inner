@@ -4,25 +4,25 @@ import { LAB_ORB_ENGINE_SOURCE } from './labOrbEngineSource';
 
 // Shared by Within and single-frame fingerprint previews. Surface normals travel from view
 // to material space. The glint vertices travel through the inverse (transpose).
-export function withinEngineSource(index = 0, ember = false) {
+export function withinEngineSource(index = 0, ember = false, stage = 0) {
   const presets: number[][] = fingerprints.map(([, ...values]) => values);
   const personal = personalFormation(index);
   if (personal) index = presets.push(personal) - 1;
   const engine = ember
     ? LAB_ORB_ENGINE_SOURCE.replace('vec3 col=lighting(lp,length(lp));', emberSurface)
     : LAB_ORB_ENGINE_SOURCE;
-  return `const prints=${JSON.stringify(presets)};let printIndex=${Number.isInteger(index) && presets[index] ? index : 0};\n` + engine
+  return `let growth=${personal && Number.isInteger(stage) && stage >= 0 && stage <= 4 ? stage / 4 : 0};const prints=${JSON.stringify(presets)};let printIndex=${Number.isInteger(index) && presets[index] ? index : 0};\n` + engine
     .replace('col*=uExposure;', fingerprintLight(false, ember).replaceAll('\n', ' ') + 'col*=uExposure;')
     .replace('col+=uTint*vec3(-.024', fingerprintLight(true).replaceAll('\n', ' ') + 'col+=uTint*vec3(-.024')
-    .replaceAll('uniform float uSurfaceAngle;', 'uniform float uSurfaceAngle; uniform mat3 uView; uniform vec4 uPrint;')
+    .replaceAll('uniform float uSurfaceAngle;', 'uniform float uSurfaceAngle; uniform mat3 uView; uniform vec4 uPrint; uniform float uGrowth;')
     .replaceAll('rotateY(N,uSurfaceAngle)', 'uView*N')
     .replace('if(abs(uSurfaceAngle)<.0001 && abs(uLightAngle)<.0001)', 'if(false)')
     .replace('vec3 p=vec3(c*aFeature.x+s*aFeature.z,aFeature.y,-s*aFeature.x+c*aFeature.z);', 'vec3 p=aFeature.xyz*uView;')
-    .replace('"uGrain","uTint"', '"uGrain","uTint","uPrint"')
+    .replace('"uGrain","uTint"', '"uGrain","uTint","uPrint","uGrowth"')
     .replace('["uResolution","uRadius"', '["uView","uResolution","uRadius"')
     // Negative corrections fit the original face only. Fade them as it turns.
     .replace('negative ? (.72-.30*Math.min(1,Math.abs(Math.sin(surface/2))*3)) : 1', 'negative ? .72*Math.pow(Math.max(0,view[8]),6) : 1')
-    .replace('gl.useProgram(shader.p);', 'gl.useProgram(shader.p);gl.uniformMatrix3fv(shader.uniforms.uView,false,view);gl.uniform4fv(shader.uniforms.uPrint,prints[printIndex]);');
+    .replace('gl.useProgram(shader.p);', 'gl.useProgram(shader.p);gl.uniformMatrix3fv(shader.uniforms.uView,false,view);gl.uniform4fv(shader.uniforms.uPrint,prints[printIndex]);gl.uniform1f(shader.uniforms.uGrowth,growth);');
 }
 
 // Runs inside the local WebView. Keep a unit quaternion across drags so the
@@ -109,11 +109,13 @@ function touch(event){
 }
 for(const type of ['touchstart','touchmove','touchend','touchcancel'])
   document.addEventListener(type,touch,{passive:false});
-window.withinFingerprint=function(index,formation){
+window.withinFingerprint=function(index,formation,stage){
+  const nextGrowth=index===${fingerprints.length} && Number.isInteger(stage) && stage>=0 && stage<=4 ? stage/4 : 0;
   if(index===${fingerprints.length} && Array.isArray(formation) && formation.length===4 && formation.every(Number.isFinite)){
     prints[index]=formation;
   }
-  if(Number.isInteger(index)&&prints[index]&&index!==printIndex){
+  if(Number.isInteger(index)&&prints[index]&&(index!==printIndex||growth!==nextGrowth)){
+    growth=nextGrowth;
     printIndex=index;
     render(pose.width);
   }

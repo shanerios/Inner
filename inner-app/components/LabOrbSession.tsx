@@ -1,6 +1,10 @@
 import React, { createContext, useCallback, useContext, useEffect, useState } from 'react';
+import { watchOrbGrowth } from '../core/orbEvolution';
 import { personalOrbSeed } from '../core/personalOrb';
 import { INNER_LAB_BUILD } from '../core/innerLab';
+
+const Growth = createContext(0);
+export const useOrbDays = () => useContext(Growth);
 
 type OrbSession = readonly [
   enabled: boolean, setEnabled: (enabled: boolean) => void,
@@ -10,6 +14,8 @@ const Session = createContext<OrbSession>([false, () => {}, 0, () => {}]);
 
 // Shared across navigation, deliberately reset on cold launch.
 export function LabOrbSession({ children }: React.PropsWithChildren) {
+  const [days, setDays] = useState<number | null>(null);
+  useEffect(() => INNER_LAB_BUILD ? watchOrbGrowth(setDays) : undefined, []);
   const [enabled, setEnabled] = useState(INNER_LAB_BUILD);
   const [selection, setSelection] = useState<number | null>(null);
   const setFingerprint = useCallback<OrbSession[3]>(next => {
@@ -25,7 +31,7 @@ export function LabOrbSession({ children }: React.PropsWithChildren) {
     return () => { active = false; };
   }, []);
   const fingerprint = selection ?? 0;
-  return <Session.Provider value={[INNER_LAB_BUILD && enabled && selection !== null, setEnabled, fingerprint, setFingerprint]}>{children}</Session.Provider>;
+  return <Growth.Provider value={days ?? 0}><Session.Provider value={[INNER_LAB_BUILD && enabled && selection !== null && days !== null, setEnabled, fingerprint, setFingerprint]}>{children}</Session.Provider></Growth.Provider>;
 }
 
 export const useLabOrbs = () => useContext(Session);

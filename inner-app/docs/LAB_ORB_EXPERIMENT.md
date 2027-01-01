@@ -104,3 +104,17 @@ The APK check validates both Android resources and Expo manifest entries.
 The local Android Lab comparison measured 141,547,170 bytes before and
 136,114,666 bytes after. The five packaged resources went from 7,193,442
 to 1,760,827 bytes. These figures apply to the tested APKs only.
+
+## Personal fingerprint growth
+
+Growth starts with this build, without backfilling history. A credited ritual
+or lesson, a completed non-test journey, or a recorded player visit lasting
+at least one minute can credit one local calendar day. Player duration measures
+elapsed time and can include pauses. Lab stores a count and the last date locally,
+stopping at 30 days. Gaps never subtract progress. Clearing private data resets
+growth. The local seed and primary curve stay the same.
+
+Mine adds detail at 3, 7, 14 and 30 days. Each new stage regenerates a frame
+on first use. Named gallery designs and Original stay unchanged. Preview growth
+in Within on noncompact screens only changes the live inspector. Tap Mine to
+return to real progress. The preview never writes to the frame cache.

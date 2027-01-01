@@ -1,4 +1,5 @@
 // core/learningStreak.ts
+import { creditOrbPractice } from './orbEvolution';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 
 const STREAK_KEY = 'inner_learning_streak_v1';
@@ -65,6 +66,7 @@ async function saveLearningStreak(state: LearningStreakState): Promise<void> {
 export async function recordPracticeEvent(
   source: PracticeSource
 ): Promise<LearningStreakState> {
+  void creditOrbPractice(Date.now());
   const today = getTodayISO();
   const prev = await getLearningStreak();
 

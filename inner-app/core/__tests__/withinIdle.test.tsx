@@ -6,6 +6,8 @@ import WithinScreen from '../../screens/WithinScreen';
 
 const mockNavigation = { goBack: jest.fn(), isFocused: () => true };
 let mockParams = { material: 'guardian', autoReturn: true };
+jest.mock('@react-native-async-storage/async-storage', () =>
+  require('@react-native-async-storage/async-storage/jest/async-storage-mock'));
 jest.mock('@react-navigation/native', () => ({
   useNavigation: () => mockNavigation,
   useIsFocused: () => true,
@@ -97,6 +99,21 @@ describe('Within idle return', () => {
     expect(label()).toBe('Mine');
     act(() => button('Next fingerprint').props.onPress());
     expect(label()).toBe('Tide');
+  });
+
+  it('previews growth only for Mine and returns to the actual stage', async () => {
+    await launch();
+    act(() => orb().onReadyChange(true));
+    const preview = () => screen.root.findAll(n => n.props.accessibilityLabel === 'Preview fingerprint growth');
+    const press = () => act(() => preview()[0].props.onPress());
+    for (const days of [3, 7, 14, 30]) {
+      press();
+      expect(JSON.stringify(screen.toJSON())).toContain(days + ' practice days');
+    }
+    press();
+    expect(JSON.stringify(screen.toJSON())).toContain('Preview growth');
+    act(() => screen.root.findAll(n => n.props.accessibilityLabel === 'Next fingerprint')[0].props.onPress());
+    expect(preview()).toHaveLength(0);
   });
 
   it('allows manual return with the timer off and ignores duplicate close events', async () => {

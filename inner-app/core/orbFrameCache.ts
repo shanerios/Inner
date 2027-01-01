@@ -3,9 +3,9 @@ import type { LabOrbMaterial } from './labOrbHtml';
 
 // Bump when the shader, fingerprint geometry or canvas framing changes.
 const version = 1;
-export function framePath(surface: 'home' | 'splash', material: LabOrbMaterial, pixels: number, fingerprint: number) {
+export function framePath(surface: 'home' | 'splash', material: LabOrbMaterial, pixels: number, fingerprint: number, stage = 0) {
   if (!fs.cacheDirectory || !Number.isSafeInteger(fingerprint)) return;
-  return fs.cacheDirectory + 'inner-orbs/' + surface + '-' + material + '/v' + version + '-' + pixels + '-' + fingerprint + '.png';
+  return fs.cacheDirectory + 'inner-orbs/' + surface + '-' + material + '/v' + version + '-' + pixels + '-' + fingerprint + (stage ? '-g' + stage : '') + '.png';
 }
 
 export async function findFrame(path: string) {
@@ -30,7 +30,7 @@ export function storeFrame(path: string, uri: string) {
     await fs.writeAsStringAsync(temp, uri.slice(uri.indexOf(',') + 1), { encoding: fs.EncodingType.Base64 });
     await fs.moveAsync({ from: temp, to: path });
     for (const name of await fs.readDirectoryAsync(dir)) {
-      if (/^v\d+-\d+--?\d+\.png$/.test(name) && dir + name !== path) await discardFrame(dir + name);
+      if (/^v\d+-\d+--?\d+(-g\d+)?\.png$/.test(name) && dir + name !== path) await discardFrame(dir + name);
     }
   }).catch(() => discardFrame(temp));
   return writes;

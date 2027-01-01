@@ -1,3 +1,4 @@
+import { creditOrbPractice } from './orbEvolution';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 
 export const PRACTICE_HISTORY_KEY = 'inner.practiceHistory.v1';
@@ -62,6 +63,7 @@ export async function finishPracticeActivity(id: string, endedAt = Date.now()): 
         .sort((a, b) => b.startedAt - a.startedAt)
         .slice(0, MAX_PRACTICE_RECORDS);
       await AsyncStorage.setItem(PRACTICE_HISTORY_KEY, JSON.stringify(next));
+      if (!record.endedAt && endedAt - record.startedAt >= 60_000) void creditOrbPractice(endedAt);
     } catch {
       // Practice memory must never interrupt playback or navigation.
     }
