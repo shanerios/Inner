@@ -1,5 +1,5 @@
 import { personalOrbSeed } from '../core/personalOrb';
-import { fingerprints, personalFormation } from '../core/orbFingerprints';
+import { describeFingerprint, fingerprints, personalFormation } from '../core/orbFingerprints';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { AppState, Pressable, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import { useIsFocused, useNavigation, useRoute, type RouteProp } from '@react-navigation/native';
@@ -31,6 +31,7 @@ export default function WithinScreen() {
   const insets = useSafeAreaInsets();
   const { params } = useRoute<RouteProp<{ Within: { material: LabOrbMaterial; autoReturn: boolean } }, 'Within'>>();
   const [material, setMaterial] = useState<LabOrbMaterial>(params.material);
+  const detail = describeFingerprint(index, material);
   const [foreground, setForeground] = useState(AppState.currentState === 'active');
   const leaving = useRef(false);
   const idle = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -128,6 +129,15 @@ export default function WithinScreen() {
           <Text accessibilityLiveRegion="polite" style={styles.gold}>{ready ? personal ? 'Mine' : fingerprints[index][0] : '—'}</Text>
         </Pressable>
       </View>
+      {!compact && (
+        <View style={styles.detailArea}>
+          {ready && detail && (
+            <Text testID="formation-detail" style={styles.detail}>
+              {`${detail.feature} ${detail.path} ${detail.direction}, ${detail.position}.`}
+            </Text>
+          )}
+        </View>
+      )}
       {!compact && <Text style={styles.hint}>{seedError ? 'Couldn’t load Mine. Tap Mine to retry.' : ready ? 'Drag to turn  ·  Pinch in at 1× to return' : status}</Text>}
       <View style={[styles.controls, !compact && { marginBottom: 28 }]}>
         {controls.map(([action, label, name]) => (
@@ -158,6 +168,8 @@ const styles = StyleSheet.create({
   next: { position: 'absolute', right: 0 },
   label: { flex: 1, marginRight: 46, alignItems: 'center', justifyContent: 'center', minHeight: 46 },
   caption: { color: '#afb2c8', fontSize: 10, letterSpacing: 1.4, marginBottom: 3 },
+  detailArea: { minHeight: 38, justifyContent: 'center', paddingHorizontal: 18 },
+  detail: { color: '#d1c6b2', fontSize: 13, lineHeight: 19, textAlign: 'center' },
   hint: { color: '#b2b6cc', fontSize: 14, marginBottom: 18 },
   controls: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-evenly', width: '94%', maxWidth: 400 },
   control: { minHeight: 46, minWidth: 46, justifyContent: 'center', alignItems: 'center' },

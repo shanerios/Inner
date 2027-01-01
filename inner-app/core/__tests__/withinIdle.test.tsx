@@ -93,6 +93,7 @@ describe('Within idle return', () => {
     expect(label()).toBe('Mine');
     act(() => button('Flame').props.onPress());
     expect(orb().material).toBe('ember');
+    expect(screen.root.findAll(n => n.props.testID === 'formation-detail')[0].props.children).toMatch(/^A copper seam /);
     expect(label()).toBe('Mine');
     act(() => button('Next fingerprint').props.onPress());
     expect(label()).toBe('Tide');

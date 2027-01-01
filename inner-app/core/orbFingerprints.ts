@@ -70,3 +70,18 @@ export function personalFormation(seed: number) {
     1 + channel(24) * 24,
   ];
 }
+
+// Describe the resting pose. At the front of the sphere stone.z is 1,
+// so the shader's rotation includes the full curl. Direction is axial.
+export function describeFingerprint(index: number, material: 'inner' | 'guardian' | 'ember') {
+  const preset = fingerprints[index];
+  const values = personalFormation(index) ?? (preset && index !== 0 ? [preset[1], preset[2], preset[3]] : null);
+  if (!values) return null;
+  const [angle, latitude, curl] = values;
+  const slope = Math.abs(Math.sin(angle + curl * 2.4));
+  const direction = slope < .38 ? 'horizontally' : slope > .92 ? 'vertically' : 'diagonally';
+  const path = Math.abs(curl) > .55 ? 'twists' : Math.abs(curl) > .24 ? 'curves' : 'runs';
+  const position = Math.abs(latitude) < .16 ? 'near the center' : Math.abs(latitude) < .52 ? 'off center' : 'toward the rim';
+  const feature = material === 'guardian' ? 'Gold dust' : material === 'ember' ? 'A copper seam' : 'A blue vein';
+  return { feature, direction, path, position };
+}

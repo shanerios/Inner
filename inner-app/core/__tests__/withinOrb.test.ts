@@ -1,4 +1,5 @@
 import { describe, expect, it } from '@jest/globals';
+import { fingerprints, describeFingerprint } from '../orbFingerprints';
 import { makeLabOrbHtml } from '../labOrbHtml';
 import { WITHIN_CONTROLS, withinEngineSource } from '../withinOrb';
 
@@ -15,14 +16,24 @@ describe('Within', () => {
   });
 
   it('draws the chosen Home fingerprint once without installing inspection controls', () => {
-    for (const face of ['inner', 'guardian'] as const) {
-      for (let index = 1; index <= 12; index++) {
+    for (const face of ['inner', 'guardian', 'ember'] as const) {
+      for (let index = 1; index < fingerprints.length; index++) {
         const home = makeLabOrbHtml(face, 320, false, index);
         expect(home).toContain(`let printIndex=${index};`);
         expect(home).not.toContain('withinControl');
         expect(home).not.toContain('touchstart');
         expect(home.match(/engine.draw\(/g)).toHaveLength(1);
       }
+    }
+  });
+
+  it('describes the same resting curve across all materials for every preset and personal seed sample', () => {
+    expect(describeFingerprint(0, 'inner')).toBeNull();
+    for (const index of [...fingerprints.slice(1).map((_, i) => i + 1), 65536, 123456789, 2 ** 32 - 1]) {
+      const inner = describeFingerprint(index, 'inner')!;
+      expect(inner.feature).toBe('A blue vein');
+      expect(describeFingerprint(index, 'guardian')).toEqual({ ...inner, feature: 'Gold dust' });
+      expect(describeFingerprint(index, 'ember')).toEqual({ ...inner, feature: 'A copper seam' });
     }
   });
 
