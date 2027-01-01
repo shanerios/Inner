@@ -63,8 +63,13 @@ first and final stages after rotation. Pixel checks on the previous Lab build
 covered the original and procedural surfaces and cold launch cache reuse.
 The combined Lab build on Pixel 8 Pro showed Mine on Splash, Home and Within,
 the 30-day preview on all three materials, Guardians rotation and Halo on Flame.
-Returning to Mine restored the initial appearance. Device-specific checks still
-include iOS, small screens and sustained power use.
+Returning to Mine restored the initial appearance. The same Lab source (3c88b06) was signed and installed over USB on an
+iPhone 12 Pro running iOS 18.6.2. Xcode captures verified splash placement,
+both Home faces centered in the portal and the full Guardians inspector
+with the idle timer disabled. The splash and both Home cache files used
+the same local seed. Both Settings and pinch entry honor the idle switch.
+Remaining checks include iOS Flame and growth interaction, smaller screens,
+fallback recovery and sustained power use.
 
 ## Fallback size trial
 
