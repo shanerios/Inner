@@ -36,4 +36,20 @@ config.resolver = {
   ],
 };
 
+// Select only one set of assets at bundle time. A runtime switch bundles both.
+if (process.env.EXPO_PUBLIC_INNER_LAB === '1') {
+  const resolve = config.resolver.resolveRequest;
+  const variants = new Map([
+    ['../assets/splash_ios.png', '../assets/lab-orbs/splash-backup.png'],
+    ...['orb-enhanced', 'guardian_orb', 'inner_flame_orb', 'final-frame'].map(name => [
+      '../assets/images/' + name + '.png', '../assets/lab-orbs/' + name + '.webp',
+    ]),
+  ]);
+  config.resolver.resolveRequest = (context, request, platform) => {
+    const labScreen = platform === 'android' && path.dirname(context.originModulePath) === path.join(projectRoot, 'screens');
+    const target = labScreen ? (variants.get(request) ?? request) : request;
+    return (resolve ?? context.resolveRequest)(context, target, platform);
+  };
+}
+
 module.exports = config;

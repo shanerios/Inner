@@ -580,7 +580,7 @@ export default function SplashScreen() {
           {labOrbs && focused && (!preview || showVideo || shaderReady) ? (
             <SplashAwakening ready={uiReady && shaderReady && !showVideo}
               size={layout.shaderSize} inset={layout.shaderInset}>
-              <LabProceduralOrb fingerprint={fingerprint}
+              <LabProceduralOrb cacheFrame="splash" fingerprint={fingerprint}
                 active material="inner" size={layout.shaderSize} fallback={orbSource}
                 fallbackScale={0.984 / 0.765} onReadyChange={setShaderReady}
               />

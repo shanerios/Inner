@@ -21,11 +21,11 @@ export function LabOrbSession({ children }: React.PropsWithChildren) {
     // A choice made during startup (including Original) wins over a late storage read.
     void personalOrbSeed().then(seed => {
       if (active) setSelection(current => current ?? seed);
-    }).catch(() => { /* Keep the original procedural surface if storage is unavailable. */ });
+    }).catch(() => { if (active) setSelection(current => current ?? 0); });
     return () => { active = false; };
   }, []);
   const fingerprint = selection ?? 0;
-  return <Session.Provider value={[INNER_LAB_BUILD && enabled, setEnabled, fingerprint, setFingerprint]}>{children}</Session.Provider>;
+  return <Session.Provider value={[INNER_LAB_BUILD && enabled && selection !== null, setEnabled, fingerprint, setFingerprint]}>{children}</Session.Provider>;
 }
 
 export const useLabOrbs = () => useContext(Session);

@@ -6,10 +6,12 @@ This is the working release-notes ledger for Inner. Add user-visible improvement
 
 Current production baseline: Inner 3.7 · iOS build 2092 and Android version code 75, both live
 
+- Android Lab uses smaller fallback artwork while preserving the detail of the Inner, Guardians and Flame orbs.
 - Inner Lab starts with your personal procedural orb. You can switch to the original artwork for the session in Settings.
 - In Lab, press and hold the main Home button to choose Point Zero, Clean Slate or Inner Flame.
 - In Lab, tap Mine in Within for a fingerprint saved on this installation. The selected pattern appears on both Home orbs, the splash preview, Garden, soundscape players, Point Zero, Clean Slate and Inner Flame. Use Flame in Within to examine the copper surface. In Inner Flame, its light rises with each breath.
-- In Lab, Home reuses the last rendered image for each orb while breathing and light effects continue.
+- In Lab, Garden and ritual orbs now release the renderer after drawing while the existing breath effects continue.
+- In Lab, Splash and Home remember your personal orb between launches. Breathing and light effects continue when the saved image loads.
 - In Lab, compare 12 fingerprints in Within. Your selection follows you Home on both breathing orbs for this session. Tap its name in Within to restore Original.
 - Morning Return now prompts only on the first app opening of each local day. Returning Home won’t bring back a dismissed card.
 - In Lab, spread two fingers on either procedural Home orb to explore Within. Pinch in at normal size to return, or let Within close after 10 idle seconds. You can turn off the timer in Settings.

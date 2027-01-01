@@ -1,11 +1,21 @@
 # Inner Lab — procedural Home orbs
 
-This is an opt-in visual experiment, not a replacement for production assets.
-Home > Settings > **Procedural orbs (Lab)** starts OFF and returns to OFF on
+This experiment starts enabled in Lab. Production retains the original artwork.
+Home > Settings > **Procedural orbs (Lab)** can disable it until the next
 relaunch. The switch is gated by the existing `INNER_LAB_BUILD` guard. Close
 Settings to render Home, and drag upward/downward to switch Inner/Guardians.
 When re-opening Settings the last render status is shown. A renderer timeout,
 WebGL/context failure or WebView process failure returns to the original PNG.
+
+Splash and Home store one lossless PNG per surface and material in the app cache.
+A cold launch waits for the local fingerprint before looking up the matching
+resolution and renderer version. A missing or unreadable image regenerates from
+the shader with the original artwork visible. Bump the version in
+core/orbFrameCache.ts when changing how frames are drawn. Cache eviction is safe.
+
+Garden and practice screens use a temporary snapshot for each mount. Within
+needs a live surface for gestures. Android may retain a WebView process after
+its last view unmounts. Check service bindings on a subsequent cold launch.
 
 ## Implementation
 
@@ -18,10 +28,10 @@ WebGL/context failure or WebView process failure returns to the original PNG.
   1024 x 1024 pixels, with breathing scale headroom. The existing measured
   background-cover anchor, native breath/parallax/press/flip/Quick Calm/heartbeat
   transforms, gestures and moon overlay remain unchanged. No extra animation
-  loop. Framebuffer is released by unmount when Home blurs or app backgrounds.
-- The original image stays visible until the WebView reports draw success;
+  loop. Home unmounts the WebView when it receives the frame.
+- The original image stays visible until the snapshot loads or the live surface reports success;
   on failure the renderer is removed. Lab status reports the last result.
-- Both original images stay bundled. The GPU material is an independent
+- Production keeps the original artwork. Android Lab bundles smaller fallback files. The GPU material is an independent
   runtime representation, not the complex editable SVG gradient mesh master.
   This stage makes no claim of lower installed size, memory, or energy use.
 
@@ -49,3 +59,48 @@ Inner, three for Guardian), bounded resolution, fallback on missing context,
 GL error and context loss. Full React Native build, typecheck/Jest and mobile
 performance were not available in the editing environment. New Jest tests
 cover resolution and generated document syntax.
+
+
+## Fallback size trial
+
+Full-resolution Sharp WebP encoding at quality 90 and alpha quality 100, in bytes.
+These exploratory sizes measure encoded files only. The Lab build uses the higher quality settings below.
+
+| File | PNG | WebP trial |
+| --- | ---: | ---: |
+| splash_ios | 3,059,308 | 308,406 |
+| final-frame | 4,981,252 | 154,994 |
+| orb-enhanced | 254,679 | 28,708 |
+| guardian_orb | 339,737 | 95,812 |
+| inner_flame_orb | 516,746 | 156,708 |
+
+Compare the final frame against the video for a visible jump in shadow detail.
+Check transparent edges on dark and light backgrounds. Verify native launch image
+compatibility separately from React Native image support. A smaller encoded image
+at the same dimensions can still require the same decoded memory.
+
+
+## Android Lab packaging
+
+With EXPO_PUBLIC_INNER_LAB=1 Metro substitutes five screen assets on Android
+only. Native launch configuration, iOS and production retain the masters.
+The three small orb surfaces use lossless WebP. The full-size video end frame
+uses quality 98 WebP. Android still has its original splash.webp and a separate
+936-pixel-wide truecolor PNG for the secondary fallback and practice screens.
+
+Run `node scripts/build-lab-orb-assets.cjs` after changing a master, then
+`node scripts/check-lab-orb-assets.cjs` to compare decoded pixels.
+Pass the Lab APK path to the check script with Android SDK aapt2 on PATH
+or AAPT2 set to its location. This checks the resource table for duplicate
+masters left by incremental builds. Use fresh generated resources when switching
+between the two sets. Keep all source artwork in version control.
+
+For incremental Lab builds also regenerate the Expo embedded manifest. A stale
+manifest can leave the splash background blank even if the resources are present.
+With the Lab environment and fresh generated resources, run Gradle tasks
+`:app:createBundleProceduralDevReleaseJsAndAssets --rerun :app:createProceduralDevReleaseUpdatesResources --rerun :app:assembleProceduralDevRelease`.
+The APK check validates both Android resources and Expo manifest entries.
+
+The local Android Lab comparison measured 141,547,170 bytes before and
+136,114,666 bytes after. The five packaged resources went from 7,193,442
+to 1,760,827 bytes. These figures apply to the tested APKs only.

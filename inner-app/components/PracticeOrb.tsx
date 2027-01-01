@@ -24,7 +24,7 @@ export default function PracticeOrb({ size, source, artwork = 'splash', heat, ch
   return (
     <View pointerEvents="none" style={{ width: size, height: size, alignItems: 'center', justifyContent: 'center' }}>
       <View style={{ width: diameter, height: diameter }}>
-        <LabProceduralOrb active material={artwork === 'ember' ? 'ember' : 'inner'} fingerprint={fingerprint} size={diameter}
+        <LabProceduralOrb cacheFrame="transient" active material={artwork === 'ember' ? 'ember' : 'inner'} fingerprint={fingerprint} size={diameter}
           fallback={source} fallbackScale={1 / scale}>
           {artwork === 'ember' && heat && <EmberLight heat={heat} />}
         </LabProceduralOrb>

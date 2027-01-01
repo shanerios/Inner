@@ -2058,7 +2058,7 @@ const STORAGE_KEY = `playback:${selectedTrack?.id || legacyId || 'default'}`;
 
   const soundscapeOrbStack = gardenOrb ? (
     <View pointerEvents="none" style={{ width: gardenOrb.size, height: gardenOrb.size }}>
-      <LabProceduralOrb fingerprint={fingerprint}
+      <LabProceduralOrb cacheFrame="transient" fingerprint={fingerprint}
         material="inner"
         size={gardenOrb.size}
         active={isFocused}

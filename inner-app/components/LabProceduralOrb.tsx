@@ -1,3 +1,4 @@
+import { framePath, findFrame, storeFrame, discardFrame } from '../core/orbFrameCache';
 import React, { useEffect, useMemo, useState } from 'react';
 import { AppState, Image, PixelRatio, StyleSheet, View, type ImageSourcePropType } from 'react-native';
 import { WebView } from 'react-native-webview';
@@ -8,7 +9,8 @@ type Props = {
   material: LabOrbMaterial;
   size: number;
   fingerprint?: number;
-  cacheFrame?: boolean;
+  // Home (true) and splash persist separately. Practice snapshots last one mount.
+  cacheFrame?: boolean | 'transient' | 'splash';
   fallback: ImageSourcePropType;
   active: boolean;
   onInspection?: (event: 'within-touch' | 'within-release' | 'within-close') => void;
@@ -23,18 +25,21 @@ function OriginalOrb({ source, scale = 1 }: { source: ImageSourcePropType; scale
   return <Image source={source} resizeMode="contain" accessible={false} style={[StyleSheet.absoluteFill, { width: '100%', height: '100%', transform: [{ scale }] }]} />;
 }
 
-// One lossless frame per face, bounded across fingerprint and size changes.
-const homeFrames = new Map<LabOrbMaterial, { pixels: number; fingerprint: number; uri: string }>();
-
 function RenderOrb({ onInspection, inspectionRef, children, material, cacheFrame, fingerprint = 0, size, fallback, fallbackScale, onReadyChange, onStatusChange }: Omit<Props, 'active'>) {
   const [status, setStatus] = useState<'loading' | 'ready' | 'failed'>('loading');
   const pixels = labOrbResolution(size, PixelRatio.get());
   const snapshot = !!cacheFrame && !inspectionRef;
-  const [uri, setUri] = useState(() => {
-    const cached = snapshot && homeFrames.get(material);
-    return cached && cached.pixels === pixels && cached.fingerprint === fingerprint ? cached.uri : undefined;
-  });
-  const source = useMemo(() => uri ? null : ({
+  const path = snapshot && (cacheFrame === true || cacheFrame === 'splash')
+    ? framePath(cacheFrame === true ? 'home' : 'splash', material, pixels, fingerprint) : undefined;
+  // null waits for disk. undefined starts a fresh render.
+  const [uri, setUri] = useState<string | null | undefined>(path ? null : undefined);
+  useEffect(() => {
+    if (!path) return;
+    let active = true;
+    void findFrame(path).then(hit => { if (active) setUri(hit); });
+    return () => { active = false; };
+  }, [path]);
+  const source = useMemo(() => uri !== undefined ? null : ({
     html: makeLabOrbHtml(material, pixels, !!inspectionRef, fingerprint, snapshot),
   }), [material, pixels, inspectionRef, fingerprint, snapshot, uri]);
   const imageSource = useMemo(() => uri ? { uri } : undefined, [uri]);
@@ -43,13 +48,18 @@ function RenderOrb({ onInspection, inspectionRef, children, material, cacheFrame
     return () => onReadyChange?.(false);
   }, [status, onReadyChange]);
   const fail = () => {
-    if (uri && homeFrames.get(material)?.uri === uri) homeFrames.delete(material);
+    if (path && uri === path) {
+      void discardFrame(path);
+      setStatus('loading');
+      setUri(undefined);
+      return;
+    }
     setStatus('failed');
   };
   useEffect(() => {
     const name = material === 'guardian' ? 'Guardians' : material === 'ember' ? 'Inner Flame' : 'Inner';
-    onStatusChange?.(status === 'ready' ? name + ': procedural frame ready' : status === 'failed' ? name + ': PNG fallback (renderer unavailable)' : name + ': preparing renderer');
-  }, [status, material, onStatusChange]);
+    onStatusChange?.(status === 'ready' ? name + (path && uri === path ? ': saved frame ready' : ': procedural frame ready') : status === 'failed' ? name + ': PNG fallback (renderer unavailable)' : name + ': preparing renderer');
+  }, [status, material, onStatusChange, path, uri]);
   useEffect(() => {
     if (status !== 'loading') return;
     const timer = setTimeout(fail, 8000);
@@ -64,7 +74,7 @@ function RenderOrb({ onInspection, inspectionRef, children, material, cacheFrame
           style={[StyleSheet.absoluteFill, { width: '100%', height: '100%', opacity: status === 'ready' ? 1 : 0,
             transform: [{ scaleX: orbScaleX(material) }] }]}
           onLoad={() => {
-            homeFrames.set(material, { pixels, fingerprint, uri });
+            if (path && uri !== path) void storeFrame(path, uri);
             setStatus('ready');
           }}
           onError={fail} />
@@ -126,7 +136,7 @@ export default function LabProceduralOrb({ onInspection, inspectionRef, children
   }, []);
   if (!INNER_LAB_BUILD || !active || !foreground) return <OriginalOrb source={fallback} scale={fallbackScale} />;
   // Key by material and pixel dimensions; stale ready messages cannot uncover a different material.
-  return <RenderOrb key={material + ':' + labOrbResolution(size, PixelRatio.get()) + ':' + fingerprint} fingerprint={fingerprint} cacheFrame={cacheFrame}
+  return <RenderOrb key={String(cacheFrame) + ':' + !!inspectionRef + ':' + material + ':' + labOrbResolution(size, PixelRatio.get()) + ':' + fingerprint} fingerprint={fingerprint} cacheFrame={cacheFrame}
     onInspection={onInspection} inspectionRef={inspectionRef} onReadyChange={onReadyChange} material={material} size={size} fallback={fallback} fallbackScale={fallbackScale} onStatusChange={onStatusChange}>
     {children}
   </RenderOrb>;
