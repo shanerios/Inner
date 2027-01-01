@@ -128,3 +128,34 @@ Mine adds detail at 3, 7, 14 and 30 days. Each new stage regenerates a frame
 on first use. Named gallery designs and Original stay unchanged. Preview growth
 in Within on noncompact screens only changes the live inspector. Tap Mine to
 return to real progress. The preview never writes to the frame cache.
+
+## iPhone 12 Pro follow-up (iOS 18.6.2, Lab 3c88b06)
+
+Xcode captures showed the same copper seam in Within on Mine and its 30-day
+preview. The second strand and brighter detail followed the seam with no
+visible clipping. The original blue artwork stayed centered on Home when
+procedural mode was switched off. Automatic failure recovery was tested in
+Jest, including a missing WebGL context, iOS WebView termination, corrupt
+cache entries and a stalled Flame render.
+
+Two 60-second Instruments recordings of the same foreground Lab process on
+Home while charging over USB yielded these readings. CPU is the change in
+cumulative CPU time divided by the time between the first and last valid
+samples. Footprint is the median physical footprint of the app process.
+
+| Home mode | CPU | Footprint | Thermal state throughout |
+| --- | ---: | ---: | --- |
+| Cached Inner | 18.8% | 258.8 MiB | Fair |
+| Original Inner | 21.8% | 258.1 MiB | Serious |
+
+The phone was already Serious at the beginning of the second trace. Stop
+testing at Serious. These runs cannot establish relative energy consumption.
+The installed Power Profiler requires iOS 26. No direct wattage was collected.
+
+For a follow-up, use a cool, unplugged device with fixed brightness, audio off,
+the same network conditions and a warm frame cache. Record equal-duration
+Home sessions, reversing the order in a second pair and returning to the same
+thermal state between runs. Record starting and ending charge, duration,
+thermal state and idle wakeups. Keep screen-on Home separate from locked-screen
+playback. Report battery drain only if it exceeds the gauge resolution and
+the result repeats across orders.

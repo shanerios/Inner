@@ -126,3 +126,36 @@ it('opens Within with the selected formation and keeps its WebView while browsin
   expect(web().props.source).toBe(source);
   act(() => screen.unmount());
 });
+
+it.each(['inner', 'guardian', 'ember'] as const)('restores %s artwork if iOS terminates the live renderer', material => {
+  Object.defineProperty(AppState, 'currentState', { value: 'active', configurable: true });
+  let screen!: ReactTestRenderer;
+  act(() => {
+    screen = TestRenderer.create(<LabProceduralOrb active material={material} size={260}
+      inspectionRef={{ current: null }} fallback={77} fingerprint={123456789} />);
+  });
+  const web = screen.root.findAllByType('WebView')[0];
+  act(() => web.props.onMessage({ nativeEvent: { data: 'orb-ready' } }));
+  expect(screen.root.findAllByType(Image)).toHaveLength(0);
+  act(() => web.props.onContentProcessDidTerminate());
+  expect(screen.root.findAllByType('WebView')).toHaveLength(0);
+  expect(screen.root.findAllByType(Image)[0].props.source).toBe(77);
+  act(() => screen.unmount());
+});
+
+it('keeps the fallback visible if Flame times out without a frame', () => {
+  jest.useFakeTimers();
+  let screen!: ReactTestRenderer;
+  try {
+    Object.defineProperty(AppState, 'currentState', { value: 'active', configurable: true });
+    act(() => { screen = TestRenderer.create(<LabProceduralOrb active material="ember"
+      size={260} cacheFrame="transient" fallback={77} />); });
+    expect(screen.root.findAllByType('WebView')).toHaveLength(1);
+    act(() => { jest.advanceTimersByTime(8000); });
+    expect(screen.root.findAllByType('WebView')).toHaveLength(0);
+    expect(screen.root.findAllByType(Image)[0].props.source).toBe(77);
+  } finally {
+    act(() => screen?.unmount());
+    jest.useRealTimers();
+  }
+});

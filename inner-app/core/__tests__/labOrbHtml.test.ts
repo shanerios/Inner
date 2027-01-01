@@ -22,7 +22,7 @@ describe('Lab orb renderer document', () => {
     expect(() => new Function(script!)).not.toThrow();
   });
 
-  it.each(['inner', 'guardian'] as const)('signals PNG fallback when WebGL is unavailable for %s', material => {
+  it.each(['inner', 'guardian', 'ember'] as const)('signals PNG fallback when WebGL is unavailable for %s', material => {
     const script = makeLabOrbHtml(material, 512).match(/<script>([\s\S]*?)<\/script>/)?.[1];
     const messages: string[] = [];
     const canvas = { addEventListener() {}, getContext: () => null };
