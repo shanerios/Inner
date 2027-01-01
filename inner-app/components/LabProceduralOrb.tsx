@@ -2,7 +2,7 @@ import { useOrbDays } from './LabOrbSession';
 import { growthStage } from '../core/orbEvolution';
 import { isPersonalOrbSeed } from '../core/orbFingerprints';
 import { framePath, findFrame, storeFrame, discardFrame } from '../core/orbFrameCache';
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { AppState, Image, PixelRatio, StyleSheet, View, type ImageSourcePropType } from 'react-native';
 import { WebView } from 'react-native-webview';
 import { INNER_LAB_BUILD } from '../core/innerLab';
@@ -136,8 +136,22 @@ function RenderOrb({ stage, onInspection, inspectionRef, children, material, cac
   );
 }
 
-/** Mount only in Lab and while Home is visible. Original image is the fail-closed path. */
-export default function LabProceduralOrb({ onInspection, inspectionRef, inspectionStage, children, material, cacheFrame, fingerprint = 0, size, fallback, fallbackScale, active, onReadyChange, onStatusChange }: Props) {
+// Home loses focus before the next screen covers it. Keep only an already
+// decoded Home image through that transition, never a live renderer.
+function OrbGate({ active, onReadyChange, children, ...props }: Props & { stage: number }) {
+  const [ready, setReady] = useState(false);
+  const reportReady = useCallback((value: boolean) => {
+    setReady(value);
+    onReadyChange?.(value);
+  }, [onReadyChange]);
+  if (!active && !(props.cacheFrame === true && !props.inspectionRef && ready)) {
+    return <OriginalOrb source={props.fallback} scale={props.fallbackScale} />;
+  }
+  return <RenderOrb {...props} onReadyChange={reportReady}>{active && children}</RenderOrb>;
+}
+
+export default function LabProceduralOrb(props: Props) {
+  const { inspectionRef, inspectionStage, material, cacheFrame, fingerprint = 0, size, fallback, fallbackScale } = props;
   const days = useOrbDays();
   const stage = isPersonalOrbSeed(fingerprint) ? (inspectionRef ? inspectionStage ?? 0 : growthStage(days)) : 0;
   const [foreground, setForeground] = useState(AppState.currentState === 'active');
@@ -145,13 +159,10 @@ export default function LabProceduralOrb({ onInspection, inspectionRef, inspecti
     const sub = AppState.addEventListener('change', next => setForeground(next === 'active'));
     return () => sub.remove();
   }, []);
-  if (!INNER_LAB_BUILD || !active || !foreground) return <OriginalOrb source={fallback} scale={fallbackScale} />;
+  if (!INNER_LAB_BUILD || !foreground) return <OriginalOrb source={fallback} scale={fallbackScale} />;
   // Key by material and pixel dimensions; stale ready messages cannot uncover a different material.
   const variant = inspectionRef ? 'within' : [cacheFrame, fingerprint, stage].join(':');
-  return <RenderOrb stage={stage} key={[variant, material, labOrbResolution(size, PixelRatio.get())].join(':')} fingerprint={fingerprint} cacheFrame={cacheFrame}
-    onInspection={onInspection} inspectionRef={inspectionRef} onReadyChange={onReadyChange} material={material} size={size} fallback={fallback} fallbackScale={fallbackScale} onStatusChange={onStatusChange}>
-    {children}
-  </RenderOrb>;
+  return <OrbGate {...props} stage={stage} key={[variant, material, labOrbResolution(size, PixelRatio.get())].join(':')} />;
 }
 
 const styles = StyleSheet.create({
