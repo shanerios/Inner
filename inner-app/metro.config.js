@@ -15,15 +15,27 @@ config.transformer = {
 };
 
 // Add .md to assetExts and make sure .svg is handled by sourceExts
-const { assetExts, sourceExts } = config.resolver;
+const { assetExts, sourceExts, resolveRequest } = config.resolver;
+const reactNativeRoot = path.join(projectRoot, 'node_modules', 'react-native');
 config.resolver = {
   ...config.resolver,
   assetExts: [...assetExts.filter(ext => ext !== 'svg'), 'md'],
   sourceExts: [...sourceExts, 'svg'],
 
-  // Prevent Metro from walking up and picking up node_modules from other folders/worktrees
+  // React Native pins its own nested virtualized-lists. Keep resolution inside
+  // this checkout while allowing its matching version on a clean npm install.
   disableHierarchicalLookup: true,
   nodeModulesPaths: [path.resolve(projectRoot, 'node_modules')],
+  resolveRequest(context, request, platform) {
+    if (request === '@react-native/virtualized-lists' &&
+        context.originModulePath.startsWith(reactNativeRoot + path.sep)) {
+      context = {
+        ...context,
+        nodeModulesPaths: [path.join(reactNativeRoot, 'node_modules'), ...context.nodeModulesPaths],
+      };
+    }
+    return (resolveRequest ?? context.resolveRequest)(context, request, platform);
+  },
 
   // Metro accepts a plain list of patterns; the old exclusionList deep import is gone in Metro 0.83.
   blockList: [
