@@ -26,7 +26,7 @@ import { clearPrivateUserData } from '../core/privacyData';
 import { reportError } from '../core/logger';
 import * as Application from 'expo-application';
 import { isInternalUser, setInternalUser } from '../core/analytics';
-import { INNER_LAB_BUILD } from '../core/innerLab';
+import { INNER_LAB_BUILD, PROCEDURAL_ORBS } from '../core/innerLab';
 
 const Body = _Body ?? ({ regular: { ..._Typography.body }, subtle: { ..._Typography.caption } } as const);
 
@@ -582,20 +582,20 @@ export default function SettingsModal({
               </View>
 
               {/* Lab-only visual experiment; no setting is persisted. */}
-              {INNER_LAB_BUILD && onLabProceduralOrbsChange ? (
+              {PROCEDURAL_ORBS && onLabProceduralOrbsChange ? (
                 <View style={{ marginBottom: 20, paddingTop: 14, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: 'rgba(255,255,255,0.10)' }}>
                   <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
                     <View style={{ flex: 1, paddingRight: 12 }}>
-                      <Text style={{ fontFamily: 'CalSans-SemiBold', color: '#ffffff', fontSize: 13, marginBottom: 4 }}>Procedural orbs (Lab)</Text>
+                      <Text style={{ fontFamily: 'CalSans-SemiBold', color: '#ffffff', fontSize: 13, marginBottom: 4 }}>Procedural orbs</Text>
                       <Text style={{ fontFamily: 'Inter-ExtraLight', color: 'rgba(255,255,255,0.7)', fontSize: 12 }}>
-                        Lab starts with your personal orb. Switch off to use the original artwork until the next launch.
+                        Inner starts with your personal orb. Switch off to use the original artwork until the next launch.
                       </Text>
-                      {labProceduralOrbs && labOrbStatus ? (
+                      {INNER_LAB_BUILD && labProceduralOrbs && labOrbStatus ? (
                         <Text style={{ fontSize: 11, color: 'rgba(210,170,90,0.95)', marginTop: 5 }}>{labOrbStatus}</Text>
                       ) : null}
                     </View>
                     <Switch
-                      accessibilityLabel="Procedural orbs (Lab)"
+                      accessibilityLabel="Procedural orbs"
                       value={labProceduralOrbs}
                       onValueChange={onLabProceduralOrbsChange}
                       trackColor={{ false: 'rgba(255,255,255,0.14)', true: '#CFC3E0' }}
@@ -619,7 +619,7 @@ export default function SettingsModal({
                       </Text>
                     </TouchableOpacity>
                   )}
-                  {labProceduralOrbs && onPreviewLabSplash && (
+                  {INNER_LAB_BUILD && labProceduralOrbs && onPreviewLabSplash && (
                     <TouchableOpacity accessibilityRole="button" onPress={onPreviewLabSplash}
                       style={{ paddingVertical: 14, alignItems: 'center' }}>
                       <Text style={{ fontFamily: 'CalSans-SemiBold', color: '#E2C18D', fontSize: 14 }}>

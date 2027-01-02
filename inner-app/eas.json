@@ -38,6 +38,16 @@
         "EXPO_PUBLIC_INNER_CHANNEL": "internal"
       }
     },
+    "orb-candidate": {
+      "extends": "apk",
+      "distribution": "internal",
+      "channel": "orb-candidate",
+      "env": {
+        "EXPO_NEW_ARCH_ENABLED": "0",
+        "EXPO_PUBLIC_PROCEDURAL_ORBS": "1",
+        "EXPO_PUBLIC_INNER_CHANNEL": "internal"
+      }
+    },
     "lab": {
       "distribution": "internal",
       "channel": "internal",

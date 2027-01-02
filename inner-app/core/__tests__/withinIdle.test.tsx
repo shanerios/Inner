@@ -16,7 +16,7 @@ jest.mock('@react-navigation/native', () => ({
 jest.mock('react-native-safe-area-context', () => ({ useSafeAreaInsets: () => ({ top: 0, bottom: 0 }) }));
 jest.mock('expo-linear-gradient', () => ({ LinearGradient: 'Gradient' }));
 jest.mock('../../core/personalOrb', () => ({ personalOrbSeed: async () => 123456789 }));
-jest.mock('../../core/innerLab', () => ({ INNER_LAB_BUILD: true }));
+jest.mock('../../core/innerLab', () => ({ INNER_LAB_BUILD: false, PROCEDURAL_ORBS: true }));
 import { LabOrbSession } from '../../components/LabOrbSession';
 jest.mock('../../components/LabProceduralOrb', () => 'Orb');
 

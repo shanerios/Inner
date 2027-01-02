@@ -6,7 +6,7 @@ import LabProceduralOrb from '../../components/LabProceduralOrb';
 
 jest.mock('@react-native-async-storage/async-storage', () =>
   require('@react-native-async-storage/async-storage/jest/async-storage-mock'));
-jest.mock('../../core/innerLab', () => ({ INNER_LAB_BUILD: true }));
+jest.mock('../../core/innerLab', () => ({ INNER_LAB_BUILD: false, PROCEDURAL_ORBS: true }));
 jest.mock('react-native-webview', () => ({ WebView: 'WebView' }));
 
 const mockFiles = new Map<string, string>();

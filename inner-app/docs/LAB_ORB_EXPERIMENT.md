@@ -1,11 +1,21 @@
 # Inner Lab — procedural Home orbs
 
-This experiment starts enabled in Lab. Production retains the original artwork.
-Home > Settings > **Procedural orbs (Lab)** can disable it until the next
-relaunch. The switch is gated by the existing `INNER_LAB_BUILD` guard. Close
-Settings to render Home, and drag upward/downward to switch Inner/Guardians.
-When re-opening Settings the last render status is shown. A renderer timeout,
-WebGL/context failure or WebView process failure returns to the original PNG.
+Lab and the internal `orb-candidate` profile start with personal orbs enabled.
+Production retains the original artwork. Home > Settings > **Procedural orbs**
+can disable them until the next launch. Swipe vertically to switch materials.
+Only Lab shows renderer status and the splash preview. Renderer failures
+fall back to the bundled artwork.
+
+## Combined release check
+
+The candidate uses the regular app ID and its own update channel. Use a test
+device without a store install. Check that membership overrides and accelerated
+nights are absent. Verify cold launch, Within, Quick Rituals and the artwork
+switch. Open Lucid Journeys > Overnight Journey, save a named night, relaunch,
+and verify its settings before starting it. Check playback while locked and
+return to Home. Compare unplugged Home energy separately as described below.
+Use a fresh native build from app.json for distribution, since an older local
+Android project can retain stale version numbers.
 
 Splash and Home store one lossless PNG per surface and material in the app cache.
 A cold launch waits for the local fingerprint before looking up the matching

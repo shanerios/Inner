@@ -21,6 +21,7 @@ function effective(name: string): any {
 const EXPECTED: Record<string, { environment: string; channel: string }> = {
   development: { environment: 'development', channel: 'dev' },
   'development-client': { environment: 'development', channel: 'dev' },
+  'orb-candidate': { environment: 'production', channel: 'internal' },
   apk: { environment: 'production', channel: 'internal' },
   lab: { environment: 'preview', channel: 'lab' },
   internal: { environment: 'production', channel: 'internal' },
@@ -36,6 +37,16 @@ describe('EAS build profiles', () => {
       expect({ name, environment: profile.environment }).toEqual({ name, environment: expected.environment });
       expect({ name, channel: profile.env.EXPO_PUBLIC_INNER_CHANNEL }).toEqual({ name, channel: expected.channel });
     }
+  });
+
+  it('isolates the combined orb candidate from Lab and public updates', () => {
+    const candidate = effective('orb-candidate');
+    expect(candidate.distribution).toBe('internal');
+    expect(candidate.channel).toBe('orb-candidate');
+    expect(candidate.android.gradleCommand).toBe(':app:assembleProdRelease');
+    expect(candidate.env.EXPO_PUBLIC_INNER_LAB).toBeUndefined();
+    expect(candidate.env.EXPO_PUBLIC_PROCEDURAL_ORBS).toBe('1');
+    expect(effective('production').env.EXPO_PUBLIC_PROCEDURAL_ORBS).toBeUndefined();
   });
 
   it('Lab uses the preview environment, not production, and is flagged lab', () => {

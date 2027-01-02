@@ -5,7 +5,7 @@ import { framePath, findFrame, storeFrame, discardFrame } from '../core/orbFrame
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { AppState, Image, PixelRatio, StyleSheet, View, type ImageSourcePropType } from 'react-native';
 import { WebView } from 'react-native-webview';
-import { INNER_LAB_BUILD } from '../core/innerLab';
+import { PROCEDURAL_ORBS } from '../core/innerLab';
 import { labOrbResolution, makeLabOrbHtml, orbScaleX, type LabOrbMaterial } from '../core/labOrbHtml';
 
 type Props = {
@@ -159,7 +159,7 @@ export default function LabProceduralOrb(props: Props) {
     const sub = AppState.addEventListener('change', next => setForeground(next === 'active'));
     return () => sub.remove();
   }, []);
-  if (!INNER_LAB_BUILD || !foreground) return <OriginalOrb source={fallback} scale={fallbackScale} />;
+  if (!PROCEDURAL_ORBS || !foreground) return <OriginalOrb source={fallback} scale={fallbackScale} />;
   // Key by material and pixel dimensions; stale ready messages cannot uncover a different material.
   const variant = inspectionRef ? 'within' : [cacheFrame, fingerprint, stage].join(':');
   return <OrbGate {...props} stage={stage} key={[variant, material, labOrbResolution(size, PixelRatio.get())].join(':')} />;

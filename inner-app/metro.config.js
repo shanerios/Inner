@@ -37,7 +37,7 @@ config.resolver = {
 };
 
 // Select only one set of assets at bundle time. A runtime switch bundles both.
-if (process.env.EXPO_PUBLIC_INNER_LAB === '1') {
+if (process.env.EXPO_PUBLIC_INNER_LAB === '1' || process.env.EXPO_PUBLIC_PROCEDURAL_ORBS === '1') {
   const resolve = config.resolver.resolveRequest;
   const variants = new Map([
     ['../assets/splash_ios.png', '../assets/lab-orbs/splash-backup.png'],

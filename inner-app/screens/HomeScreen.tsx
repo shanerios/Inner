@@ -16,7 +16,7 @@ import { GuardianOrbLight } from '../components/GuardianOrbLight';
 import { useWithinSpread } from '../hooks/useWithinSpread';
 import { HomeOrbLight, useOrbMotion } from '../components/OrbLight';
 import LabProceduralOrb from '../components/LabProceduralOrb';
-import { INNER_LAB_BUILD } from '../core/innerLab';
+import { PROCEDURAL_ORBS } from '../core/innerLab';
 import { trackOnboardingCompletedIfStarted } from '../core/onboardingAnalytics';
 import { track } from '../core/analytics';
 import { createGuardianPanTracker, type GuardianPanThresholds } from '../core/guardianOrbGesture';
@@ -3308,7 +3308,7 @@ const openInnerFlame = useCallback(async () => {
           }}
         >
           {/* Base orb — source swaps between default and guardian at flip midpoint */}
-          {INNER_LAB_BUILD && labProceduralOrbs ? (
+          {PROCEDURAL_ORBS && labProceduralOrbs ? (
           <Animated.View
             pointerEvents="none"
             accessibilityRole="image"
@@ -3828,14 +3828,14 @@ const openInnerFlame = useCallback(async () => {
 
 
           {/* Primary CTA(s) */}
-          <View style={[styles.actions, INNER_LAB_BUILD && { marginBottom: 0 }]} pointerEvents="box-none">
+          <View style={[styles.actions, PROCEDURAL_ORBS && { marginBottom: 0 }]} pointerEvents="box-none">
             <TouchableOpacity
-              onLongPress={INNER_LAB_BUILD ? openQuickRituals : undefined}
+              onLongPress={PROCEDURAL_ORBS ? openQuickRituals : undefined}
               delayLongPress={500}
-              accessibilityHint={INNER_LAB_BUILD ? 'Press and hold for Quick Rituals' : undefined}
-              accessibilityActions={INNER_LAB_BUILD ? [{ name: 'rituals', label: 'Open Quick Rituals' }] : undefined}
+              accessibilityHint={PROCEDURAL_ORBS ? 'Press and hold for Quick Rituals' : undefined}
+              accessibilityActions={PROCEDURAL_ORBS ? [{ name: 'rituals', label: 'Open Quick Rituals' }] : undefined}
               onAccessibilityAction={event => {
-                if (INNER_LAB_BUILD && event.nativeEvent.actionName === 'rituals') openQuickRituals();
+                if (PROCEDURAL_ORBS && event.nativeEvent.actionName === 'rituals') openQuickRituals();
               }}
               onPress={async () => {
                 if (navigating) return;
@@ -3938,7 +3938,7 @@ const openInnerFlame = useCallback(async () => {
                 </View>
               )}
             </TouchableOpacity>
-            {INNER_LAB_BUILD && !quickCalmVisible && (
+            {PROCEDURAL_ORBS && !quickCalmVisible && (
               <Text pointerEvents="none" accessible={false}
                 style={{ fontFamily: 'Inter-Regular', fontSize: 12, color: '#d2c5b5', marginBottom: 4 }}>
                 Hold for rituals
