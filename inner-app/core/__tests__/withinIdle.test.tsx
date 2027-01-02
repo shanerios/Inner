@@ -2,7 +2,13 @@ import React from 'react';
 import { AppState } from 'react-native';
 import TestRenderer, { act, type ReactTestRenderer } from 'react-test-renderer';
 import { afterEach, beforeEach, describe, expect, it, jest } from '@jest/globals';
+import { hasInnerAccess } from '../../src/core/subscriptions/revenueCat';
+import { creditOrbPractice } from '../orbEvolution';
 import WithinScreen from '../../screens/WithinScreen';
+
+jest.mock('../../src/core/subscriptions/revenueCat', () => ({
+  hasInnerAccess: jest.fn(async () => false),
+}));
 
 const mockNavigation = { goBack: jest.fn(), isFocused: () => true };
 let mockParams = { material: 'guardian', autoReturn: true };
@@ -128,5 +134,20 @@ describe('Within idle return', () => {
       orb().onInspection('within-close');
     });
     expect(mockNavigation.goBack).toHaveBeenCalledTimes(1);
+  });
+
+  it('opens Within and grows the personal fingerprint without checking membership', async () => {
+    mockParams = { material: 'inner', autoReturn: false };
+    await launch();
+    act(() => orb().onReadyChange(true));
+    expect(orb().inspectionStage).toBe(0);
+    await act(async () => {
+      for (const day of [1, 2, 3]) await creditOrbPractice(new Date(2026, 5, day, 12).getTime());
+    });
+    for (const [label, material] of [['Guardians', 'guardian'], ['Flame', 'ember'], ['Inner', 'inner']]) {
+      act(() => screen.root.findAll(n => n.props.accessibilityLabel === label)[0].props.onPress());
+      expect(orb()).toMatchObject({ material, fingerprint: 123456789, inspectionStage: 1 });
+    }
+    expect(hasInnerAccess).not.toHaveBeenCalled();
   });
 });

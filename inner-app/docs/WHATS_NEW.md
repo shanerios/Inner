@@ -6,6 +6,7 @@ This is the working release-notes ledger for Inner. Add user-visible improvement
 
 Current production baseline: Inner 3.7 · iOS build 2092 and Android version code 75, both live
 
+- Everyone can explore Within and grow a personal orb fingerprint through practice, with or without a membership.
 - Your personal orb stays visible as Home transitions into Lucid Journeys.
 - Within opens on your selected fingerprint and fits the orb between the controls. Halo is easier to see, and the secondary vein fades near the edge.
 - In Lab, Mine gradually develops a second vein, depth and light after 3, 7, 14 and 30 practice days. Tap Preview growth in Within to explore without changing your progress.
