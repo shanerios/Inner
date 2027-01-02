@@ -6,7 +6,7 @@ This is the working release-notes ledger for Inner. Add user-visible improvement
 
 ## Inner 3.8 — Personal orbs and Saved Nights
 
-Production release in preparation. Store availability is pending.
+iOS build 2093 · Android version code 76. Production builds requested January 1, 2027. Store availability is pending.
 
 ### Your personal orb
 
