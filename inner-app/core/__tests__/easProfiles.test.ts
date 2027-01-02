@@ -46,7 +46,6 @@ describe('EAS build profiles', () => {
     expect(candidate.android.gradleCommand).toBe(':app:assembleProdRelease');
     expect(candidate.env.EXPO_PUBLIC_INNER_LAB).toBeUndefined();
     expect(candidate.env.EXPO_PUBLIC_PROCEDURAL_ORBS).toBe('1');
-    expect(effective('production').env.EXPO_PUBLIC_PROCEDURAL_ORBS).toBeUndefined();
   });
 
   it('Lab uses the preview environment, not production, and is flagged lab', () => {
@@ -68,8 +67,10 @@ describe('EAS build profiles', () => {
     }
   });
 
-  it('the production profile is untouched: store distribution, bundle and auto-increment', () => {
+  it('ships personal orbs in the production store builds without Lab controls', () => {
     const production = effective('production');
+    expect(production.env.EXPO_PUBLIC_PROCEDURAL_ORBS).toBe('1');
+    expect(production.env.EXPO_PUBLIC_INNER_LAB).toBeUndefined();
     expect(production.distribution).toBe('store');
     expect(production.channel).toBe('production');
     expect(production.autoIncrement).toBe(true);

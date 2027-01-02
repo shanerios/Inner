@@ -4,28 +4,43 @@ This is the working release-notes ledger for Inner. Add user-visible improvement
 
 ## Unreleased
 
-Current production baseline: Inner 3.7 · iOS build 2092 and Android version code 75, both live
+## Inner 3.8 — Personal orbs and Saved Nights
 
-- Everyone can explore Within and grow a personal orb fingerprint through practice, with or without a membership.
-- Your personal orb stays visible as Home transitions into Lucid Journeys.
-- Within opens on your selected fingerprint and fits the orb between the controls. Halo is easier to see, and the secondary vein fades near the edge.
-- In Lab, Mine gradually develops a second vein, depth and light after 3, 7, 14 and 30 practice days. Tap Preview growth in Within to explore without changing your progress.
-- Within describes the resting curve of your fingerprint across Inner, Guardians and Flame on larger screens.
-- Android Lab uses smaller fallback artwork while preserving the detail of the Inner, Guardians and Flame orbs.
-- Inner Lab starts with your personal procedural orb. You can switch to the original artwork for the session in Settings.
-- In Lab, press and hold the main Home button to choose Point Zero, Clean Slate or Inner Flame.
-- In Lab, tap Mine in Within for a fingerprint saved on this installation. The selected pattern appears on both Home orbs, the splash preview, Garden, soundscape players, Point Zero, Clean Slate and Inner Flame. Use Flame in Within to examine the copper surface. In Inner Flame, its light rises with each breath.
-- In Lab, Garden and ritual orbs now release the renderer after drawing while the existing breath effects continue.
-- In Lab, Splash and Home remember your personal orb between launches. Breathing and light effects continue when the saved image loads.
-- In Lab, compare 12 fingerprints in Within. Your selection follows you Home on both breathing orbs for this session. Tap its name in Within to restore Original.
-- Morning Return now prompts only on the first app opening of each local day. Returning Home won’t bring back a dismissed card.
-- In Lab, spread two fingers on either procedural Home orb to explore Within. Pinch in at normal size to return, or let Within close after 10 idle seconds. You can turn off the timer in Settings.
-- In Lab, swipe up on the procedural Home orb to see drifting stardust, shimmering stars and an amber glow that follows the Guardians orb’s breath.
-- With procedural orbs enabled in Lab, the Inner orb on Home lights up with each breath. The splash preview also has a brighter pulse.
-- In the Lab splash preview, the orb takes one gentle breath as light rises inside it and moves across its surface. Replay it from Settings with procedural orbs enabled.
-- In Inner Lab, the procedural orb switch now also places the Garden player orb above the altar, adapting to the screen shape.
-- Save a named setup in Overnight Journey, then open Saved Nights to review it before starting a fresh night. You can update, rename, duplicate or remove a setup.
-- Use the ••• menu beside a saved created journey to rename it without losing the audio or remove it with confirmation.
+Production release in preparation. Store availability is pending.
+
+### Your personal orb
+
+- Everyone can explore Within, choose a fingerprint and see it grow through practice. No membership is required.
+- Inner creates a personal fingerprint on this installation. Look for the same curve in Inner’s blue light, the stardust of Guardians and the copper surface of Flame.
+- The orb takes its first breath on the opening screen. Light moves across its surface as it breathes on Home. Swipe up to see Guardians, or tap Inner to enter Lucid Journeys without a flash of the original artwork.
+- Spread two fingers on either Home orb or choose Explore Within in Settings. Drag to rotate, pinch to zoom and explore all three surfaces. Pinch in at normal size or tap Done to return. You can turn off the ten-second idle return in Settings.
+- Tap Mine to return to your personal pattern. At 3, 7, 14 and 30 practice days, the orb develops new light, depth and a second vein. Preview growth lets you see these changes without changing your progress.
+- Compare 12 designs in Within. A selection follows you for the session. Tap the design name to restore Original. Larger screens also describe the shape of your fingerprint.
+- Your pattern appears in Garden, soundscape players, Point Zero, Clean Slate and Inner Flame. The Garden orb sits above the altar across screen sizes. Inner Flame brightens with each breath.
+- Home and the opening screen reuse your saved orb between launches. Original artwork remains available in Settings for the session and appears automatically if rendering fails. Android uses smaller fallback files.
+
+### Journeys and daily practice
+
+- Open Overnight Journey in Lucid Journeys and save a named setup. In Saved Nights, review it before starting a fresh night, update its settings, rename it, duplicate it or remove it.
+- Use the ••• menu beside a saved created journey to rename it without losing its audio or remove it with confirmation. Naming dialogs adjust to the Android keyboard.
+- Press and hold the main Home button, including Resume, to choose Point Zero, Clean Slate or Inner Flame.
+- Morning Return appears only on the first open of your local day. Returning Home won’t bring back a dismissed card.
+
+### App Store release notes
+
+Your orb now carries a personal fingerprint that grows as you practice. Spread two fingers on the Home orb to enter Within. Turn it, zoom in and follow your pattern through Inner, Guardians and Flame. Everyone can explore it for free.
+
+Save your favorite Overnight Journey settings in Saved Nights. Give each setup a name, make a copy or adjust it for tonight. You can also rename and remove journeys you’ve created.
+
+Press and hold the main Home button for Quick Rituals. Morning Return now appears only on your first visit of the day.
+
+### Google Play release notes
+
+Your orb grows with your practice. Spread two fingers on the Home orb to explore Within, rotate your orb and see your personal fingerprint across Inner, Guardians and Flame. Free for everyone.
+
+Save and reuse Overnight Journey settings in Saved Nights. Rename, duplicate or update a setup, and manage your created journeys.
+
+Hold the main Home button for Quick Rituals. Morning Return now appears only on your first visit of the day.
 
 ## Inner 3.7 — iOS build 2092 · Android version code 75
 

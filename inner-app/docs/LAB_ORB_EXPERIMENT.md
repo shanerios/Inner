@@ -1,7 +1,6 @@
 # Inner Lab — procedural Home orbs
 
-Lab and the internal `orb-candidate` profile start with personal orbs enabled.
-Production retains the original artwork. Home > Settings > **Procedural orbs**
+Starting with 3.8, production, Lab and the internal `orb-candidate` profile start with personal orbs enabled. Home > Settings > **Procedural orbs**
 can disable them until the next launch. Swipe vertically to switch materials.
 Only Lab shows renderer status and the splash preview. Renderer failures
 fall back to the bundled artwork.
@@ -41,14 +40,14 @@ its last view unmounts. Check service bindings on a subsequent cold launch.
   loop. Home unmounts the WebView when it receives the frame.
 - The original image stays visible until the snapshot loads or the live surface reports success;
   on failure the renderer is removed. Lab status reports the last result.
-- Production keeps the original artwork. Android Lab bundles smaller fallback files. The GPU material is an independent
+- Android production and Lab bundle smaller fallback files. The GPU material is an independent
   runtime representation, not the complex editable SVG gradient mesh master.
   This stage makes no claim of lower installed size, memory, or energy use.
 
 ## Device validation checklist
 
-1. Build the existing Lab profile from this branch; do not ship/merge first.
-2. Confirm the setting is absent in a production release build. Lab starts
+1. Compare the existing Lab build with a clean production build.
+2. Confirm production has the orb setting and hides Lab diagnostics. Lab starts
    with Mine. Compare both faces with the switch on and off.
 3. Compare crop/placement, edges and texture at phone and tablet dimensions,
    light/dark backgrounds, and iOS + Android WebView transparency.
